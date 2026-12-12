@@ -1,6 +1,6 @@
 {
   "name": "harness-router",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Route models by workspace, supervise native coding sessions, and stream Claude Code, Codex, and Gemini fan-outs.",
   "keywords": [

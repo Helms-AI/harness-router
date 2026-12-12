@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = [(system, arch) for system in ("darwin", "linux", "windows") for arch in ("arm64", "amd64")]
 CHECKSUMS = ROOT / "vendor" / "checksums.json"
-ASSETS = ("AGENTS.md", "CLAUDE.md", "README.md", "package.json", ".claude-plugin",
+ASSETS = ("AGENTS.md", "README.md", "package.json", ".claude-plugin",
           ".codex-plugin", ".mcp.json", "hooks", "adapters", "assets", "references", "skills")
 SCRIPTS = ("ensure-binary.sh", "ensure-binary.ps1", "probe.sh", "connectivity.sh", "calibrate.sh",
            "install-ming.py", "ming-worker.py", "ming-sandbox.py", "ming-requirements.txt",

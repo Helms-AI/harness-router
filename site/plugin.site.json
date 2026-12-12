@@ -1,7 +1,7 @@
 {
   "name": "harness-router",
   "displayName": "Harness Router",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "headline": "Workspace model routing, native session supervision, and multi-harness fan-out",
   "summary": "Single-process loopback Go router that keeps ordinary turns in your calling harness, offloads eligible standalone tasks via System One decision models (Tev1 / SubQ Snap) or sandboxed Apple Silicon MLX image workers, and supervises Claude Code, Codex, and Antigravity sessions with 44 typed MCP tools.",
   "marketplace": "ryanhelms/marketplace",
@@ -81,6 +81,11 @@
     }
   ],
   "releases": [
+    {
+      "version": "0.2.1",
+      "date": "2026-12-12",
+      "summary": "Download pinned binaries from Helms-AI/harness-router and use the transferred site deployment settings."
+    },
     {
       "version": "0.2.0",
       "date": "2026-12-08",

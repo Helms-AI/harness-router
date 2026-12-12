@@ -2,6 +2,8 @@
 
 ## 2026-12-12
 
+- Kept the development-only `CLAUDE.md` in the source repository and excluded it from the two [release archives](architecture/verification.md) to pass strict plugin validation.
+- [Version 0.2.1](architecture/verification.md) — Download pinned binaries from Helms-AI/harness-router and use the transferred site deployment settings.
 - Updated the [website configuration](architecture/verification.md) to point to `Helms-AI/harness-router` after the GitHub transfer.
 - Updated [website verification](architecture/verification.md) for the shared Helms design system, local fonts and licenses, and optional guide navigation.
 - Documented how to preview updates with `npm run sync:deps -- --dry-run`. A failed package lookup leaves all manifests unchanged. Harness Router uses pull requests. Direct updates require successful verification and a GitHub App token.
