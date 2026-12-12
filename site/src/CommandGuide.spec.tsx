@@ -3,7 +3,7 @@ import { compileDocsArtifacts } from '@helms-ai/docs/compiler';
 import { afterEach, expect, it } from 'vitest';
 import config from '../plugin.site.json';
 import { CommandGuide } from '@helms-ai/ui';
-import { lookupExample } from './commandExamples';
+import { lookupExample, siteWithExamples } from './commandExamples';
 import catalog from '../command-examples.json';
 
 afterEach(() => {
@@ -16,6 +16,26 @@ it('keeps each catalog request distinct from its syntax', () => {
     const request = lookupExample(key)?.harnessPrompt ?? '';
     expect(request.trim(), key).not.toBe('');
     expect(request.trim(), key).not.toBe(key.trim());
+  }
+});
+
+it('preserves the full command sequence and gives each selectable step its own request', () => {
+  const executable = (source: string): string => source.split('\n')
+    .filter((line) => line.trim() && !line.trimStart().startsWith('#')).join('\n');
+  for (const key of Object.keys(catalog)) {
+    const steps = lookupExample(key)?.steps;
+    if (!steps) continue;
+    expect(steps.length).toBeGreaterThan(1);
+    expect(executable(steps.map((step) => step.command).join('\n'))).toBe(executable(key));
+    for (const step of steps) {
+      expect(step.harnessPrompt.trim()).not.toBe('');
+      expect(step.harnessPrompt.trim()).not.toBe(step.command.trim());
+    }
+  }
+  for (const item of siteWithExamples.quickstart) {
+    if (!item.steps) continue;
+    expect(item.steps.map((step) => step.command).join(' && ')).toBe(item.command);
+    expect(item.steps.every((step) => step.harnessPrompt.trim())).toBe(true);
   }
 });
 

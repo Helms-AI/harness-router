@@ -2,28 +2,284 @@
   "/plugin marketplace add ryanhelms/marketplace\n/plugin install harness-router@ryanhelms": "Add ryanhelms/marketplace to Claude Code.\nInstall Harness Router from that marketplace.",
   "codex plugin marketplace add ryanhelms/marketplace\ncodex plugin add harness-router@ryanhelms": "Add ryanhelms/marketplace to Codex.\nInstall Harness Router from it.",
   "scripts/ensure-binary.sh": "From this plugin checkout, verify the Harness Router binary for my platform and save its path in the router shell variable.",
-  "go test -race ./...\ngo test -bench=. ./...\nHARNESS_ROUTER_LIVE_DECISION_URL=http://127.0.0.1:11435 go test -count=1 -v ./internal/router ./internal/ingress\nmake dist\nmake check-release": "Check all Go packages for races.\nRun all Go benchmarks.\nRun fresh verbose router and ingress tests against the decision service on localhost port 11435.\nBuild the distribution.\nVerify the release artifacts.",
+  "go test -race ./...\ngo test -bench=. ./...\nHARNESS_ROUTER_LIVE_DECISION_URL=http://127.0.0.1:11435 go test -count=1 -v ./internal/router ./internal/ingress\nmake dist\nmake check-release": {
+    "harnessPrompt": "Check all Go packages for races.\nRun all Go benchmarks.\nRun fresh verbose router and ingress tests against the decision service on localhost port 11435.\nBuild the distribution.\nVerify the release artifacts.",
+    "steps": [
+      {
+        "command": "go test -race ./...",
+        "harnessPrompt": "Run the tests for all Go packages with race detection enabled."
+      },
+      {
+        "command": "go test -bench=. ./...",
+        "harnessPrompt": "Run all Go benchmarks."
+      },
+      {
+        "command": "HARNESS_ROUTER_LIVE_DECISION_URL=http://127.0.0.1:11435 go test -count=1 -v ./internal/router ./internal/ingress",
+        "harnessPrompt": "Run fresh verbose router and ingress tests against the decision service on localhost port 11435."
+      },
+      {
+        "command": "make dist",
+        "harnessPrompt": "Build the Harness Router distribution."
+      },
+      {
+        "command": "make check-release",
+        "harnessPrompt": "Verify the Harness Router release artifacts."
+      }
+    ]
+  },
   "python3 scripts/measure-process.py bin/linux-arm64/harness-router --cold-executable": "Measure cold startup for the Linux ARM64 Harness Router executable using the project's Python measurement script.",
-  "npm ci --ignore-scripts --no-fund --no-audit\nnpm run check:rules\nnpm run validate:deploy\nnpm run typecheck\nnpm test\nnpm run build": "Install the locked packages without scripts, funding messages or audit.\nCheck the project rules.\nValidate deployment settings.\nCheck types.\nRun the tests.\nBuild the site locally.",
-  "# macOS / Linux (from plugin directory)\nrouter=\"$(./scripts/ensure-binary.sh)\"\n\n# Windows PowerShell\n$router = & .\\scripts\\ensure-binary.ps1": "On macOS or Linux, use the shell helper to verify the Harness Router binary and store its path in router.\nOn Windows, use the PowerShell helper to set that variable instead.",
-  "# Recommended local decision model (Ollama 0.35+ on loopback; required for private prompts)\nollama pull tev1:4b\n\"$router\" setup --provider local --model tev1:4b\n\n# Lower-memory local alternative\nollama pull tev1:0.8b\n\"$router\" setup --provider local --model tev1:0.8b\n\n# Remote SubQ Snap 1.3 (supply SUBQ_API_KEY in ~/.harness-router/.env mode 0600 or env)\n\"$router\" setup --provider subq --model subq-snap-1.3": "For local decisions, download tev1:4b with Ollama.\nConfigure Harness Router to use that local model.\nFor a smaller option, download tev1:0.8b.\nSelect that model for local decisions instead.\nOnly if I choose remote decisions, configure SubQ Snap 1.3 using my existing credentials.",
-  "\"$router\" start\n\"$router\" detect\n\"$router\" test-route \"Compare two approaches to database locking.\"\n\"$router\" ui": "Start Harness Router.\nDetect my installed harnesses.\nPreview routing for “Compare two approaches to database locking.”\nOpen the local dashboard.",
-  "\"$router\" harness list\nprintf '%s' 'Review the error handling. Include one concrete example.' |\n  \"$router\" fanout run --target claude --target codex --target gemini-neon --prompt-stdin\n\"$router\" fanout watch <group-id>\n\"$router\" fanout results <group-id>": "List the native harnesses.\nAsk Claude, Codex and Gemini Neon in parallel to review error handling and include one concrete example.\nWatch the resulting group.\nShow me each harness's findings.",
-  "\"$router\" install-skill                       # defaults to ~/.agents/skills/harness-router\n\"$router\" install-skill --dir /custom/skills  # custom parent directory": "Install the portable Harness Router skill under ~/.agents/skills.\nFor a custom location, install it under /custom/skills instead.",
-  "# Install Ming (default) or FLUX 3 Image Klein\npython3.14 scripts/install-ming.py\n\"$router\" enable-images\n\"$router\" reload\n\n# Or install and select FLUX 3 Image Klein\npython3.14 scripts/install-flux3.py\n\"$router\" enable-images --model flux3\n\"$router\" reload": "For Ming, run its Python 3.14 installer.\nEnable the default image worker.\nReload Harness Router.\nFor FLUX 3 Image Klein instead, run its Python 3.14 installer.\nSelect the flux3 worker.\nReload the router after the change.",
-  "\"$router\" service install               # register OS service on loopback\n\"$router\" service install --port-80     # request short http://harness-router.localhost URL\n\"$router\" service status                # inspect registration and active URL\n\"$router\" service uninstall             # remove OS service registration": "Register Harness Router as a loopback service.\nFor the short localhost URL, request port 80 during installation instead.\nShow the service registration and URL.\nWhen I am ready to remove it, unregister the service.",
-  "# Inspect all profiles, versions, auth state, and next_action\nharness-router harness list\nharness-router harness doctor gemini-neon\n\n# Explicitly install or sign in (terminal or MCP with install_if_missing / sign_in)\nharness-router harness install gemini-neon\nharness-router harness login gemini-neon --interactive\n\n# Inspect or update global / workspace aliases\nharness-router harness profiles --scope workspace": "Show me each harness profile, version and sign-in state.\nDiagnose Gemini Neon's setup.\nInstall Gemini Neon if I approve.\nStart its interactive sign-in so I can authenticate.\nList this workspace's harness aliases.",
-  "# Start a session and attach interactively (acquires exclusive controller lease)\nharness-router session start codex\nharness-router session start claude --mode isolated\nharness-router session attach <session-id> --interactive\n\n# Inspect diffs from an isolated session or retry a failed turn\nharness-router session diff <session-id>\nharness-router session retry <turn-id> --key retry-1 --prompt \"Original prompt\"": "Start a Codex session.\nStart Claude in an isolated session.\nAttach me interactively to the session I choose.\nShow the isolated session's changes.\nRetry the failed turn with “Original prompt” and the key retry-1.",
-  "printf '%s' 'Review the error handling. Include one concrete example.' |\n  harness-router fanout run --target claude --target codex --target gemini-neon --prompt-stdin\n\nharness-router fanout watch <group-id>\nharness-router fanout results <group-id>": "Ask Claude, Codex and Gemini Neon in parallel to review error handling and include one concrete example.\nWatch the resulting group.\nShow me the results.",
+  "npm ci --ignore-scripts --no-fund --no-audit\nnpm run check:rules\nnpm run validate:deploy\nnpm run typecheck\nnpm test\nnpm run build": {
+    "harnessPrompt": "Install the locked packages without scripts, funding messages or audit.\nCheck the project rules.\nValidate deployment settings.\nCheck types.\nRun the tests.\nBuild the site locally.",
+    "steps": [
+      {
+        "command": "npm ci --ignore-scripts --no-fund --no-audit",
+        "harnessPrompt": "Install the site’s locked packages without scripts, funding messages or audit."
+      },
+      {
+        "command": "npm run check:rules",
+        "harnessPrompt": "Check the site’s rule projections for drift."
+      },
+      {
+        "command": "npm run validate:deploy",
+        "harnessPrompt": "Validate the website deployment settings."
+      },
+      {
+        "command": "npm run typecheck",
+        "harnessPrompt": "Check the website’s TypeScript types."
+      },
+      {
+        "command": "npm test",
+        "harnessPrompt": "Run the site’s tests."
+      },
+      {
+        "command": "npm run build",
+        "harnessPrompt": "Build the website locally."
+      }
+    ]
+  },
+  "# macOS / Linux (from plugin directory)\nrouter=\"$(./scripts/ensure-binary.sh)\"\n\n# Windows PowerShell\n$router = & .\\scripts\\ensure-binary.ps1": {
+    "harnessPrompt": "On macOS or Linux, use the shell helper to verify the Harness Router binary and store its path in router.\nOn Windows, use the PowerShell helper to set that variable instead.",
+    "steps": [
+      {
+        "command": "router=\"$(./scripts/ensure-binary.sh)\"",
+        "harnessPrompt": "On macOS or Linux, use the shell helper to verify the Harness Router binary and store its path in router."
+      },
+      {
+        "command": "$router = & .\\scripts\\ensure-binary.ps1",
+        "harnessPrompt": "On Windows, use the PowerShell helper to verify the Harness Router binary and store its path in $router."
+      }
+    ]
+  },
+  "# Recommended local decision model (Ollama 0.35+ on loopback; required for private prompts)\nollama pull tev1:4b\n\"$router\" setup --provider local --model tev1:4b\n\n# Lower-memory local alternative\nollama pull tev1:0.8b\n\"$router\" setup --provider local --model tev1:0.8b\n\n# Remote SubQ Snap 1.3 (supply SUBQ_API_KEY in ~/.harness-router/.env mode 0600 or env)\n\"$router\" setup --provider subq --model subq-snap-1.3": {
+    "harnessPrompt": "For local decisions, download tev1:4b with Ollama.\nConfigure Harness Router to use that local model.\nFor a smaller option, download tev1:0.8b.\nSelect that model for local decisions instead.\nOnly if I choose remote decisions, configure SubQ Snap 1.3 using my existing credentials.",
+    "steps": [
+      {
+        "command": "ollama pull tev1:4b\n\"$router\" setup --provider local --model tev1:4b",
+        "harnessPrompt": "Download tev1:4b with Ollama and configure Harness Router to use it for local decisions."
+      },
+      {
+        "command": "ollama pull tev1:0.8b\n\"$router\" setup --provider local --model tev1:0.8b",
+        "harnessPrompt": "Download the smaller tev1:0.8b with Ollama and configure Harness Router to use it for local decisions."
+      },
+      {
+        "command": "\"$router\" setup --provider subq --model subq-snap-1.3",
+        "harnessPrompt": "Only if I choose remote decisions, configure Harness Router to use SubQ Snap 1.3 with my existing credentials."
+      }
+    ]
+  },
+  "\"$router\" start\n\"$router\" detect\n\"$router\" test-route \"Compare two approaches to database locking.\"\n\"$router\" ui": {
+    "harnessPrompt": "Start Harness Router.\nDetect my installed harnesses.\nPreview routing for “Compare two approaches to database locking.”\nOpen the local dashboard.",
+    "steps": [
+      {
+        "command": "\"$router\" start",
+        "harnessPrompt": "Start Harness Router."
+      },
+      {
+        "command": "\"$router\" detect",
+        "harnessPrompt": "Detect my installed harnesses."
+      },
+      {
+        "command": "\"$router\" test-route \"Compare two approaches to database locking.\"",
+        "harnessPrompt": "Preview how Harness Router would route “Compare two approaches to database locking.”"
+      },
+      {
+        "command": "\"$router\" ui",
+        "harnessPrompt": "Open the local Harness Router dashboard."
+      }
+    ]
+  },
+  "\"$router\" harness list\nprintf '%s' 'Review the error handling. Include one concrete example.' |\n  \"$router\" fanout run --target claude --target codex --target gemini-neon --prompt-stdin\n\"$router\" fanout watch <group-id>\n\"$router\" fanout results <group-id>": {
+    "harnessPrompt": "List the native harnesses.\nAsk Claude, Codex and Gemini Neon in parallel to review error handling and include one concrete example.\nWatch the resulting group.\nShow me each harness's findings.",
+    "steps": [
+      {
+        "command": "\"$router\" harness list",
+        "harnessPrompt": "Show each native harness profile, version and sign-in state."
+      },
+      {
+        "command": "printf '%s' 'Review the error handling. Include one concrete example.' |\n  \"$router\" fanout run --target claude --target codex --target gemini-neon --prompt-stdin",
+        "harnessPrompt": "Ask Claude, Codex and Gemini Neon in parallel to review error handling and include one concrete example."
+      },
+      {
+        "command": "\"$router\" fanout watch <group-id>",
+        "harnessPrompt": "Follow the progress of the Harness Router group I select."
+      },
+      {
+        "command": "\"$router\" fanout results <group-id>",
+        "harnessPrompt": "Show each harness’s findings for the Harness Router group I select."
+      }
+    ]
+  },
+  "\"$router\" install-skill                       # defaults to ~/.agents/skills/harness-router\n\"$router\" install-skill --dir /custom/skills  # custom parent directory": {
+    "harnessPrompt": "Install the portable Harness Router skill under ~/.agents/skills.\nFor a custom location, install it under /custom/skills instead.",
+    "steps": [
+      {
+        "command": "\"$router\" install-skill                       # defaults to ~/.agents/skills/harness-router",
+        "harnessPrompt": "Install the portable Harness Router skill under ~/.agents/skills."
+      },
+      {
+        "command": "\"$router\" install-skill --dir /custom/skills  # custom parent directory",
+        "harnessPrompt": "Install the portable Harness Router skill under /custom/skills."
+      }
+    ]
+  },
+  "# Install Ming (default) or FLUX 3 Image Klein\npython3.14 scripts/install-ming.py\n\"$router\" enable-images\n\"$router\" reload\n\n# Or install and select FLUX 3 Image Klein\npython3.14 scripts/install-flux3.py\n\"$router\" enable-images --model flux3\n\"$router\" reload": {
+    "harnessPrompt": "For Ming, run its Python 3.14 installer.\nEnable the default image worker.\nReload Harness Router.\nFor FLUX 3 Image Klein instead, run its Python 3.14 installer.\nSelect the flux3 worker.\nReload the router after the change.",
+    "steps": [
+      {
+        "command": "python3.14 scripts/install-ming.py\n\"$router\" enable-images\n\"$router\" reload",
+        "harnessPrompt": "Install Ming with Python 3.14, enable it as the default image worker and reload Harness Router."
+      },
+      {
+        "command": "python3.14 scripts/install-flux3.py\n\"$router\" enable-images --model flux3\n\"$router\" reload",
+        "harnessPrompt": "Install FLUX 3 Image Klein with Python 3.14, select the flux3 image worker and reload Harness Router."
+      }
+    ]
+  },
+  "\"$router\" service install               # register OS service on loopback\n\"$router\" service install --port-80     # request short http://harness-router.localhost URL\n\"$router\" service status                # inspect registration and active URL\n\"$router\" service uninstall             # remove OS service registration": {
+    "harnessPrompt": "Register Harness Router as a loopback service.\nFor the short localhost URL, request port 80 during installation instead.\nShow the service registration and URL.\nWhen I am ready to remove it, unregister the service.",
+    "steps": [
+      {
+        "command": "\"$router\" service install               # register OS service on loopback",
+        "harnessPrompt": "Register Harness Router as a loopback service."
+      },
+      {
+        "command": "\"$router\" service install --port-80     # request short http://harness-router.localhost URL",
+        "harnessPrompt": "Install the Harness Router service on port 80 for the short localhost URL."
+      },
+      {
+        "command": "\"$router\" service status                # inspect registration and active URL",
+        "harnessPrompt": "Show the Harness Router service registration and active URL."
+      },
+      {
+        "command": "\"$router\" service uninstall             # remove OS service registration",
+        "harnessPrompt": "Unregister the Harness Router service once I confirm."
+      }
+    ]
+  },
+  "# Inspect all profiles, versions, auth state, and next_action\nharness-router harness list\nharness-router harness doctor gemini-neon\n\n# Explicitly install or sign in (terminal or MCP with install_if_missing / sign_in)\nharness-router harness install gemini-neon\nharness-router harness login gemini-neon --interactive\n\n# Inspect or update global / workspace aliases\nharness-router harness profiles --scope workspace": {
+    "harnessPrompt": "Show me each harness profile, version and sign-in state.\nDiagnose Gemini Neon's setup.\nInstall Gemini Neon if I approve.\nStart its interactive sign-in so I can authenticate.\nList this workspace's harness aliases.",
+    "steps": [
+      {
+        "command": "harness-router harness list",
+        "harnessPrompt": "Show each native harness profile, version and sign-in state."
+      },
+      {
+        "command": "harness-router harness doctor gemini-neon",
+        "harnessPrompt": "Diagnose the Gemini Neon harness setup."
+      },
+      {
+        "command": "harness-router harness install gemini-neon",
+        "harnessPrompt": "Install the Gemini Neon harness if I approve."
+      },
+      {
+        "command": "harness-router harness login gemini-neon --interactive",
+        "harnessPrompt": "Start interactive sign-in for Gemini Neon so I can authenticate."
+      },
+      {
+        "command": "harness-router harness profiles --scope workspace",
+        "harnessPrompt": "List this workspace’s native harness aliases."
+      }
+    ]
+  },
+  "# Start a session and attach interactively (acquires exclusive controller lease)\nharness-router session start codex\nharness-router session start claude --mode isolated\nharness-router session attach <session-id> --interactive\n\n# Inspect diffs from an isolated session or retry a failed turn\nharness-router session diff <session-id>\nharness-router session retry <turn-id> --key retry-1 --prompt \"Original prompt\"": {
+    "harnessPrompt": "Start a Codex session.\nStart Claude in an isolated session.\nAttach me interactively to the session I choose.\nShow the isolated session's changes.\nRetry the failed turn with “Original prompt” and the key retry-1.",
+    "steps": [
+      {
+        "command": "harness-router session start codex",
+        "harnessPrompt": "Start a native Codex session in this workspace."
+      },
+      {
+        "command": "harness-router session start claude --mode isolated",
+        "harnessPrompt": "Start Claude in an isolated session."
+      },
+      {
+        "command": "harness-router session attach <session-id> --interactive",
+        "harnessPrompt": "Attach me interactively to the native session I choose."
+      },
+      {
+        "command": "harness-router session diff <session-id>",
+        "harnessPrompt": "Show the changes made in the isolated session I select."
+      },
+      {
+        "command": "harness-router session retry <turn-id> --key retry-1 --prompt \"Original prompt\"",
+        "harnessPrompt": "Retry the failed turn I select with “Original prompt” and the request key retry-1."
+      }
+    ]
+  },
+  "printf '%s' 'Review the error handling. Include one concrete example.' |\n  harness-router fanout run --target claude --target codex --target gemini-neon --prompt-stdin\n\nharness-router fanout watch <group-id>\nharness-router fanout results <group-id>": {
+    "harnessPrompt": "Ask Claude, Codex and Gemini Neon in parallel to review error handling and include one concrete example.\nWatch the resulting group.\nShow me the results.",
+    "steps": [
+      {
+        "command": "printf '%s' 'Review the error handling. Include one concrete example.' |\n  harness-router fanout run --target claude --target codex --target gemini-neon --prompt-stdin",
+        "harnessPrompt": "Ask Claude, Codex and Gemini Neon in parallel to review error handling and include one concrete example."
+      },
+      {
+        "command": "harness-router fanout watch <group-id>",
+        "harnessPrompt": "Follow the progress of the Harness Router group I select."
+      },
+      {
+        "command": "harness-router fanout results <group-id>",
+        "harnessPrompt": "Show each harness’s findings for the Harness Router group I select."
+      }
+    ]
+  },
   "harness-router fanout synthesize <group-id> --target claude --key synth-1 --prompt \"Compare findings and rank the top 3 fixes.\"": "Have Claude compare this group's findings and rank the top three fixes, using synth-1 as the request key.",
   "harness-router setup --provider systemone --model my-decision-model \\\n  --url https://decisions.example/v1 --key-env MY_DECISION_KEY": "Configure System One with my-decision-model at https://decisions.example/v1 using MY_DECISION_KEY from the environment. Keep its value private.",
-  "harness-router eval-router --fixture routing-cases.jsonl --decision-model decision/local\nharness-router eval-router --fixture routing-cases.jsonl --decision-model decision/subq": "Evaluate routing-cases.jsonl with decision/local.\nRepeat the evaluation with decision/subq.",
+  "harness-router eval-router --fixture routing-cases.jsonl --decision-model decision/local\nharness-router eval-router --fixture routing-cases.jsonl --decision-model decision/subq": {
+    "harnessPrompt": "Evaluate routing-cases.jsonl with decision/local.\nRepeat the evaluation with decision/subq.",
+    "steps": [
+      {
+        "command": "harness-router eval-router --fixture routing-cases.jsonl --decision-model decision/local",
+        "harnessPrompt": "Evaluate routing-cases.jsonl using the decision/local model."
+      },
+      {
+        "command": "harness-router eval-router --fixture routing-cases.jsonl --decision-model decision/subq",
+        "harnessPrompt": "Evaluate routing-cases.jsonl using the decision/subq model."
+      }
+    ]
+  },
   "harness-router enable-images --model flux3\nharness-router reload": "Select FLUX 3 for local image generation.\nReload the router.",
   "python3.14 scripts/install-ming.py": "Use Python 3.14 to install the local Ming image worker.",
   "HARNESS_ROUTER_VERIFY_MING=\"$HOME/.harness-router\" go test ./internal/media -run '^TestRealMingImages$' -v -count=1 -timeout=18m": "Run the real Ming image test once using ~/.harness-router, with verbose output and an 18-minute timeout.",
   "/plugin marketplace add ryanhelms/marketplace": "Add ryanhelms/marketplace to Claude Code.",
   "/plugin install harness-router@ryanhelms": "Install Harness Router from the ryanhelms marketplace in Claude Code.",
-  "printf '%s\\n' '{\"scope\":\"workspace\"}' | \"$router\" config get\nprintf '%s\\n' '{\"scope\":\"workspace\"}' | \"$router\" rules get\nprintf '%s\\n' '{}' | \"$router\" rules schema": "Read the routing policy for this workspace.\nShow the workspace's routing rules.\nShow me the schema for those rules.",
+  "printf '%s\\n' '{\"scope\":\"workspace\"}' | \"$router\" config get\nprintf '%s\\n' '{\"scope\":\"workspace\"}' | \"$router\" rules get\nprintf '%s\\n' '{}' | \"$router\" rules schema": {
+    "harnessPrompt": "Read the routing policy for this workspace.\nShow the workspace's routing rules.\nShow me the schema for those rules.",
+    "steps": [
+      {
+        "command": "printf '%s\\n' '{\"scope\":\"workspace\"}' | \"$router\" config get",
+        "harnessPrompt": "Read the routing policy for this workspace."
+      },
+      {
+        "command": "printf '%s\\n' '{\"scope\":\"workspace\"}' | \"$router\" rules get",
+        "harnessPrompt": "Show this workspace’s routing rules."
+      },
+      {
+        "command": "printf '%s\\n' '{}' | \"$router\" rules schema",
+        "harnessPrompt": "Show the schema for Harness Router’s routing rules."
+      }
+    ]
+  },
   "\"$router\" setup": "Guide me through setting up the Harness Router decision model.",
   "harness-router setup": "Guide me through setting up the Harness Router decision model.",
   "init": "Guide me through setting up the Harness Router decision model.",

@@ -1,4 +1,4 @@
-import type { CommandExampleProps, SiteNavLink } from '@helms-ai/ui';
+import type { CommandExampleProps, CommandStep, SiteNavLink } from '@helms-ai/ui';
 
 export interface HarnessInstall {
   examples?: readonly CommandExampleProps[];
@@ -17,6 +17,7 @@ export interface PluginCapability {
 }
 
 export interface QuickstartStep {
+  steps?: readonly CommandStep[];
   title: string;
   command: string;
   harnessPrompt: string;

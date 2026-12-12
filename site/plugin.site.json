@@ -75,12 +75,36 @@
     {
       "title": "Verify local Ollama Tev1 decision model",
       "harnessPrompt": "Download tev1:4b with Ollama.\nConfigure Harness Router to make routing decisions locally with that model.",
-      "command": "ollama pull tev1:4b && \"$router\" setup --provider local --model tev1:4b"
+      "command": "ollama pull tev1:4b && \"$router\" setup --provider local --model tev1:4b",
+      "steps": [
+        {
+          "harnessPrompt": "Download tev1:4b with Ollama.",
+          "command": "ollama pull tev1:4b"
+        },
+        {
+          "harnessPrompt": "Configure Harness Router to make local routing decisions with the installed tev1:4b model.",
+          "command": "\"$router\" setup --provider local --model tev1:4b"
+        }
+      ]
     },
     {
       "title": "Start daemon, test a route, and open workspace dashboard",
       "harnessPrompt": "Start Harness Router.\nPreview how it routes “Compare two approaches to database locking.”\nOpen the local dashboard.",
-      "command": "\"$router\" start && \"$router\" test-route \"Compare two approaches to database locking.\" && \"$router\" ui"
+      "command": "\"$router\" start && \"$router\" test-route \"Compare two approaches to database locking.\" && \"$router\" ui",
+      "steps": [
+        {
+          "harnessPrompt": "Start Harness Router.",
+          "command": "\"$router\" start"
+        },
+        {
+          "harnessPrompt": "Preview how it routes “Compare two approaches to database locking.”",
+          "command": "\"$router\" test-route \"Compare two approaches to database locking.\""
+        },
+        {
+          "harnessPrompt": "Open the local dashboard.",
+          "command": "\"$router\" ui"
+        }
+      ]
     },
     {
       "title": "Run a multi-harness fan-out across Claude, Codex, and Gemini Neon",
