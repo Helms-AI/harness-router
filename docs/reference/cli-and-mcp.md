@@ -29,7 +29,7 @@ This reference documents the exact CLI subcommands (`cmd/harness-router/`), 44 s
 | `harness-router logs` | Stream `~/.harness-router/daemon.log` to stdout. |
 | `harness-router doctor [--json]` | Verify setup receipt, adapter health, running daemon status, and SHA-256 wrapper pin parity. |
 | `harness-router service <install\|uninstall\|status> [--port-80] [--dry-run]` | Manage per-user LaunchAgent (macOS), systemd unit (Linux), or scheduled task (Windows). |
-| `harness-router version [--json]` | Print release version (`0.2.0`) or detailed `buildinfo` JSON. |
+| `harness-router version [--json]` | Print release version (`0.2.1`) or detailed `buildinfo` JSON. |
 
 ### Decision Setup, Evaluation & Image Workers
 
