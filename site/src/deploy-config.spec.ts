@@ -49,7 +49,7 @@ describe('Local deployment configuration and validation', () => {
       skipRulebook: true,
     });
     expect(res.ok).toBe(true);
-    expect(res.vault?.repository).toBe('ryanhelms/plugin-deploy-vault');
+    expect(res.vault?.repository).toBe('Helms-AI/plugin-deploy-vault');
   });
 
   it('configures templated files to repo-specific values, writes vault + dependabot config, and passes strict validation', () => {
@@ -69,7 +69,7 @@ describe('Local deployment configuration and validation', () => {
       expect(res.config.configured).toBe(true);
       expect(res.config.cloudflare.workerName).toBe('my-cool-plugin-site');
       expect(res.config.cloudflare.customDomain).toBe('my-cool-plugin.helms.ai');
-      expect(res.config.vault.repository).toBe('ryanhelms/plugin-deploy-vault');
+      expect(res.config.vault.repository).toBe('Helms-AI/plugin-deploy-vault');
       expect(res.config.requiredDependabotSecrets).toContain('PACKAGES_READ_TOKEN');
 
       const dependabotRefs = parseDependabotSecretRefs(path.join(tmp, '.github', 'dependabot.yml'));

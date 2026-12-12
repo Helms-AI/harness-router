@@ -37,7 +37,7 @@
     "checkInCi": true
   },
   "orgDeps": {
-    "scope": "@ryanhelms",
+    "scope": "@helms-ai",
     "registry": "https://npm.pkg.github.com",
     "dirs": [
       ".",
@@ -46,7 +46,7 @@
     "commitMode": "pr"
   },
   "vault": {
-    "repository": "ryanhelms/plugin-deploy-vault",
+    "repository": "Helms-AI/plugin-deploy-vault",
     "file": "vault/deploy-secrets.enc.json",
     "workflow": "provision-repo.yml"
   },
