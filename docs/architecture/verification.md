@@ -6,8 +6,8 @@ status: stable
 tags: [verification, benchmarks, performance, testing, website]
 generated:
   by: process:codex
-  at: "2026-12-12T20:25:00Z"
-stale_after: "2027-06-12T20:25:00Z"
+  at: "2026-12-12T21:03:03Z"
+stale_after: "2027-06-12T21:03:03Z"
 ---
 
 # Harness Router verification
@@ -141,6 +141,8 @@ The design tests check stylesheet order, theme tokens, keyboard focus, reduced m
 ### Preview shared package updates
 
 From `site/`, run `npm run sync:deps -- --dry-run` to list proposed changes without editing either manifest. The updater checks the repository root and `site/` as configured in `site/deploy.config.json`. If a package lookup fails or returns an invalid version, the updater exits before writing any manifest. Check package read access and retry the preview.
+
+Helms AI Site Sync uses the `HELMS_SITE_APP_PRIVATE_KEY` Actions secret to request a token for this repository only. When adding a site, grant the repository access to both the app installation and the organization secret.
 
 The `sync-ryanhelms-deps` workflow runs on package notifications, daily and on manual dispatch. Harness Router uses pull request mode (`pr`). The workflow refreshes lockfiles, runs the affected packages’ checks and reports the result in the pull request. In `direct` mode, a push to `main` requires both successful verification and a GitHub App token. If either is missing, the workflow opens or updates a pull request for review.
 

@@ -2,6 +2,7 @@
 
 ## 2026-12-12
 
+- Updated [site dependency sync](architecture/verification.md) and its workflow generator to request a repository-scoped token from Helms AI Site Sync.
 - Updated [package setup](architecture/verification.md) to use the `@helms-ai` scope on GitHub Packages. Other dependencies continue to install from npm. Website provisioning now uses `Helms-AI/plugin-deploy-vault`.
 - Kept the development-only `CLAUDE.md` in the source repository and excluded it from the two [release archives](architecture/verification.md) to pass strict plugin validation.
 - [Version 0.2.1](architecture/verification.md) — Download pinned binaries from Helms-AI/harness-router and use the transferred site deployment settings.
