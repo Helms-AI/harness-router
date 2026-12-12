@@ -6,8 +6,8 @@ status: stable
 tags: [verification, benchmarks, performance, testing, website]
 generated:
   by: process:codex
-  at: "2026-12-12T18:52:58Z"
-stale_after: "2027-06-12T18:52:58Z"
+  at: "2026-12-12T20:25:00Z"
+stale_after: "2027-06-12T20:25:00Z"
 ---
 
 # Harness Router verification
@@ -121,11 +121,11 @@ python3 scripts/measure-process.py bin/linux-arm64/harness-router --cold-executa
 
 ## Website checks
 
-Use [Helms-AI/harness-router](https://github.com/Helms-AI/harness-router) as the repository in both `site/plugin.site.json` and `site/deploy.config.json`. The shared packages still use the `@ryanhelms` scope.
+Use [Helms-AI/harness-router](https://github.com/Helms-AI/harness-router) as the repository in both `site/plugin.site.json` and `site/deploy.config.json`. The shared packages use the `@helms-ai` scope.
 
-The [Harness Router site](https://harness-router.helms.ai) uses the shared Helms design system. `@ryanhelms/tokens` supplies the dark and light themes, `@ryanhelms/ui` supplies the components and fonts, and `@ryanhelms/docs` renders the documentation. The build serves Space Grotesk, Geist and Geist Mono from the site alongside their SIL Open Font Licenses. The landing page and `/docs` work without a guide extension.
+The [Harness Router site](https://harness-router.helms.ai) uses the shared Helms design system. `@helms-ai/tokens` supplies the dark and light themes, `@helms-ai/ui` supplies the components and fonts, and `@helms-ai/docs` renders the documentation. The build serves Space Grotesk, Geist and Geist Mono from the site alongside their SIL Open Font Licenses. The landing page and `/docs` work without a guide extension.
 
-Run these checks from `site/` with Node.js 22 or newer. Use a `NODE_AUTH_TOKEN` with read access to the `@ryanhelms` packages on GitHub Packages.
+Run these checks from `site/` with Node.js 22 or newer. Use a `NODE_AUTH_TOKEN` with read access to the `@helms-ai` packages on GitHub Packages.
 
 ```sh
 npm ci --ignore-scripts --no-fund --no-audit

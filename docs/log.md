@@ -2,6 +2,7 @@
 
 ## 2026-12-12
 
+- Updated [package setup](architecture/verification.md) to use the `@helms-ai` scope on GitHub Packages. Other dependencies continue to install from npm. Website provisioning now uses `Helms-AI/plugin-deploy-vault`.
 - Kept the development-only `CLAUDE.md` in the source repository and excluded it from the two [release archives](architecture/verification.md) to pass strict plugin validation.
 - [Version 0.2.1](architecture/verification.md) — Download pinned binaries from Helms-AI/harness-router and use the transferred site deployment settings.
 - Updated the [website configuration](architecture/verification.md) to point to `Helms-AI/harness-router` after the GitHub transfer.
