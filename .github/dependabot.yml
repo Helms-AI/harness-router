@@ -8,8 +8,6 @@ registries:
 updates:
   - package-ecosystem: npm
     directory: /
-    registries:
-      - github-packages
     schedule:
       interval: daily
     groups:

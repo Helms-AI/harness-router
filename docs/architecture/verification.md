@@ -144,6 +144,8 @@ From `site/`, run `npm run sync:deps -- --dry-run` to list proposed changes with
 
 Helms AI Site Sync uses the `HELMS_SITE_APP_PRIVATE_KEY` Actions secret to request a token for this repository only. When adding a site, grant the repository access to both the app installation and the organization secret.
 
+Dependabot checks the root package on npmjs.org and uses GitHub Packages for `/site` only.
+
 The `sync-ryanhelms-deps` workflow runs on package notifications, daily and on manual dispatch. Harness Router uses pull request mode (`pr`). The workflow refreshes lockfiles, runs the affected packages’ checks and reports the result in the pull request. In `direct` mode, a push to `main` requires both successful verification and a GitHub App token. If either is missing, the workflow opens or updates a pull request for review.
 
 See also [Routing, Privacy & Gateway Architecture](routing-and-privacy.md), [Plugin Architecture (RFC)](plugin-architecture.md), [Harness Integration & Local Services](../guides/harness-integration.md), [Native Sessions & Multi-Harness Fan-Out](../guides/native-sessions-and-fanout.md), [CLI, MCP Tools & Configuration Reference](../reference/cli-and-mcp.md), and [Harness Router Overview](../getting-started/overview.md).
