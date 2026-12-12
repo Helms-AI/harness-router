@@ -6,8 +6,8 @@ status: stable
 tags: [verification, benchmarks, performance, testing, website]
 generated:
   by: process:codex
-  at: "2026-12-12T16:17:15Z"
-stale_after: "2027-06-12T16:17:15Z"
+  at: "2026-12-12T18:52:58Z"
+stale_after: "2027-06-12T18:52:58Z"
 ---
 
 # Harness Router verification
@@ -120,6 +120,8 @@ python3 scripts/measure-process.py bin/linux-arm64/harness-router --cold-executa
 ```
 
 ## Website checks
+
+Use [Helms-AI/harness-router](https://github.com/Helms-AI/harness-router) as the repository in both `site/plugin.site.json` and `site/deploy.config.json`. The shared packages still use the `@ryanhelms` scope.
 
 The [Harness Router site](https://harness-router.helms.ai) uses the shared Helms design system. `@ryanhelms/tokens` supplies the dark and light themes, `@ryanhelms/ui` supplies the components and fonts, and `@ryanhelms/docs` renders the documentation. The build serves Space Grotesk, Geist and Geist Mono from the site alongside their SIL Open Font Licenses. The landing page and `/docs` work without a guide extension.
 
