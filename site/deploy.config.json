@@ -1,7 +1,7 @@
 {
   "configured": true,
   "pluginName": "harness-router",
-  "repository": "https://github.com/ryanhelms/harness-router",
+  "repository": "https://github.com/Helms-AI/harness-router",
   "marketplace": "ryanhelms/marketplace",
   "marketplaceAlias": "ryanhelms",
   "sitePath": "site",

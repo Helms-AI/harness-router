@@ -2,6 +2,7 @@
 
 ## 2026-12-12
 
+- Updated the [website configuration](architecture/verification.md) to point to `Helms-AI/harness-router` after the GitHub transfer.
 - Updated [website verification](architecture/verification.md) for the shared Helms design system, local fonts and licenses, and optional guide navigation.
 - Documented how to preview updates with `npm run sync:deps -- --dry-run`. A failed package lookup leaves all manifests unchanged. Harness Router uses pull requests. Direct updates require successful verification and a GitHub App token.
 
