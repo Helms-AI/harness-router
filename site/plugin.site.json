@@ -13,24 +13,28 @@
     {
       "id": "claude",
       "label": "Claude Code",
+      "harnessPrompt": "Add ryanhelms/marketplace to Claude Code.\nInstall Harness Router from that marketplace.",
       "command": "/plugin marketplace add ryanhelms/marketplace && /plugin install harness-router@ryanhelms",
       "note": "Installs UserPromptSubmit/Stop hooks, 44-tool stdio MCP server, and harness-router skill; run ./scripts/ensure-binary.sh once to verify and cache the native binary."
     },
     {
       "id": "codex",
       "label": "OpenAI Codex",
+      "harnessPrompt": "Add ryanhelms/marketplace to Codex.\nInstall Harness Router from it.",
       "command": "codex plugin marketplace add ryanhelms/marketplace && codex plugin add harness-router@ryanhelms",
       "note": "Installs Codex hooks, 44-tool stdio MCP server, and skill; review and trust the hook in /hooks and bootstrap via ./scripts/ensure-binary.sh."
     },
     {
       "id": "pi",
       "label": "Pi",
+      "harnessPrompt": "Install Harness Router in Pi from my local checkout. Ask for its absolute path.",
       "command": "pi install /absolute/path/to/harness-router",
       "note": "Loads adapters/pi-native.mjs (with media attachment detection) and skills/harness-router/SKILL.md."
     },
     {
       "id": "antigravity",
       "label": "Google Antigravity & Agent Skills",
+      "harnessPrompt": "Resolve the verified Harness Router binary for this machine.\nUse it to install the portable skill in my default skills directory.",
       "command": "router=\"$(./scripts/ensure-binary.sh)\" && \"$router\" install-skill",
       "note": "Installs the standalone portable skill and pinned binary to ~/.agents/skills/harness-router; also supervises Antigravity (agy / gemini-neon) in sandboxed sessions and fan-out."
     }
@@ -65,18 +69,22 @@
   "quickstart": [
     {
       "title": "Bootstrap checksum-verified binary",
+      "harnessPrompt": "From this plugin checkout, verify the Harness Router binary for my platform and save its path in the router shell variable.",
       "command": "router=\"$(./scripts/ensure-binary.sh)\""
     },
     {
       "title": "Verify local Ollama Tev1 decision model",
+      "harnessPrompt": "Download tev1:4b with Ollama.\nConfigure Harness Router to make routing decisions locally with that model.",
       "command": "ollama pull tev1:4b && \"$router\" setup --provider local --model tev1:4b"
     },
     {
       "title": "Start daemon, test a route, and open workspace dashboard",
+      "harnessPrompt": "Start Harness Router.\nPreview how it routes “Compare two approaches to database locking.”\nOpen the local dashboard.",
       "command": "\"$router\" start && \"$router\" test-route \"Compare two approaches to database locking.\" && \"$router\" ui"
     },
     {
       "title": "Run a multi-harness fan-out across Claude, Codex, and Gemini Neon",
+      "harnessPrompt": "Ask Claude, Codex and Gemini Neon in parallel to review error handling in this workspace, passing the prompt through standard input.",
       "command": "printf '%s' 'Review error handling in this workspace.' | \"$router\" fanout run --target claude --target codex --target gemini-neon --prompt-stdin"
     }
   ],

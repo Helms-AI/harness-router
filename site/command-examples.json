@@ -1,0 +1,617 @@
+{
+  "/plugin marketplace add ryanhelms/marketplace\n/plugin install harness-router@ryanhelms": "Add ryanhelms/marketplace to Claude Code.\nInstall Harness Router from that marketplace.",
+  "codex plugin marketplace add ryanhelms/marketplace\ncodex plugin add harness-router@ryanhelms": "Add ryanhelms/marketplace to Codex.\nInstall Harness Router from it.",
+  "scripts/ensure-binary.sh": "From this plugin checkout, verify the Harness Router binary for my platform and save its path in the router shell variable.",
+  "go test -race ./...\ngo test -bench=. ./...\nHARNESS_ROUTER_LIVE_DECISION_URL=http://127.0.0.1:11435 go test -count=1 -v ./internal/router ./internal/ingress\nmake dist\nmake check-release": "Check all Go packages for races.\nRun all Go benchmarks.\nRun fresh verbose router and ingress tests against the decision service on localhost port 11435.\nBuild the distribution.\nVerify the release artifacts.",
+  "python3 scripts/measure-process.py bin/linux-arm64/harness-router --cold-executable": "Measure cold startup for the Linux ARM64 Harness Router executable using the project's Python measurement script.",
+  "npm ci --ignore-scripts --no-fund --no-audit\nnpm run check:rules\nnpm run validate:deploy\nnpm run typecheck\nnpm test\nnpm run build": "Install the locked packages without scripts, funding messages or audit.\nCheck the project rules.\nValidate deployment settings.\nCheck types.\nRun the tests.\nBuild the site locally.",
+  "# macOS / Linux (from plugin directory)\nrouter=\"$(./scripts/ensure-binary.sh)\"\n\n# Windows PowerShell\n$router = & .\\scripts\\ensure-binary.ps1": "On macOS or Linux, use the shell helper to verify the Harness Router binary and store its path in router.\nOn Windows, use the PowerShell helper to set that variable instead.",
+  "# Recommended local decision model (Ollama 0.35+ on loopback; required for private prompts)\nollama pull tev1:4b\n\"$router\" setup --provider local --model tev1:4b\n\n# Lower-memory local alternative\nollama pull tev1:0.8b\n\"$router\" setup --provider local --model tev1:0.8b\n\n# Remote SubQ Snap 1.3 (supply SUBQ_API_KEY in ~/.harness-router/.env mode 0600 or env)\n\"$router\" setup --provider subq --model subq-snap-1.3": "For local decisions, download tev1:4b with Ollama.\nConfigure Harness Router to use that local model.\nFor a smaller option, download tev1:0.8b.\nSelect that model for local decisions instead.\nOnly if I choose remote decisions, configure SubQ Snap 1.3 using my existing credentials.",
+  "\"$router\" start\n\"$router\" detect\n\"$router\" test-route \"Compare two approaches to database locking.\"\n\"$router\" ui": "Start Harness Router.\nDetect my installed harnesses.\nPreview routing for “Compare two approaches to database locking.”\nOpen the local dashboard.",
+  "\"$router\" harness list\nprintf '%s' 'Review the error handling. Include one concrete example.' |\n  \"$router\" fanout run --target claude --target codex --target gemini-neon --prompt-stdin\n\"$router\" fanout watch <group-id>\n\"$router\" fanout results <group-id>": "List the native harnesses.\nAsk Claude, Codex and Gemini Neon in parallel to review error handling and include one concrete example.\nWatch the resulting group.\nShow me each harness's findings.",
+  "\"$router\" install-skill                       # defaults to ~/.agents/skills/harness-router\n\"$router\" install-skill --dir /custom/skills  # custom parent directory": "Install the portable Harness Router skill under ~/.agents/skills.\nFor a custom location, install it under /custom/skills instead.",
+  "# Install Ming (default) or FLUX 3 Image Klein\npython3.14 scripts/install-ming.py\n\"$router\" enable-images\n\"$router\" reload\n\n# Or install and select FLUX 3 Image Klein\npython3.14 scripts/install-flux3.py\n\"$router\" enable-images --model flux3\n\"$router\" reload": "For Ming, run its Python 3.14 installer.\nEnable the default image worker.\nReload Harness Router.\nFor FLUX 3 Image Klein instead, run its Python 3.14 installer.\nSelect the flux3 worker.\nReload the router after the change.",
+  "\"$router\" service install               # register OS service on loopback\n\"$router\" service install --port-80     # request short http://harness-router.localhost URL\n\"$router\" service status                # inspect registration and active URL\n\"$router\" service uninstall             # remove OS service registration": "Register Harness Router as a loopback service.\nFor the short localhost URL, request port 80 during installation instead.\nShow the service registration and URL.\nWhen I am ready to remove it, unregister the service.",
+  "# Inspect all profiles, versions, auth state, and next_action\nharness-router harness list\nharness-router harness doctor gemini-neon\n\n# Explicitly install or sign in (terminal or MCP with install_if_missing / sign_in)\nharness-router harness install gemini-neon\nharness-router harness login gemini-neon --interactive\n\n# Inspect or update global / workspace aliases\nharness-router harness profiles --scope workspace": "Show me each harness profile, version and sign-in state.\nDiagnose Gemini Neon's setup.\nInstall Gemini Neon if I approve.\nStart its interactive sign-in so I can authenticate.\nList this workspace's harness aliases.",
+  "# Start a session and attach interactively (acquires exclusive controller lease)\nharness-router session start codex\nharness-router session start claude --mode isolated\nharness-router session attach <session-id> --interactive\n\n# Inspect diffs from an isolated session or retry a failed turn\nharness-router session diff <session-id>\nharness-router session retry <turn-id> --key retry-1 --prompt \"Original prompt\"": "Start a Codex session.\nStart Claude in an isolated session.\nAttach me interactively to the session I choose.\nShow the isolated session's changes.\nRetry the failed turn with “Original prompt” and the key retry-1.",
+  "printf '%s' 'Review the error handling. Include one concrete example.' |\n  harness-router fanout run --target claude --target codex --target gemini-neon --prompt-stdin\n\nharness-router fanout watch <group-id>\nharness-router fanout results <group-id>": "Ask Claude, Codex and Gemini Neon in parallel to review error handling and include one concrete example.\nWatch the resulting group.\nShow me the results.",
+  "harness-router fanout synthesize <group-id> --target claude --key synth-1 --prompt \"Compare findings and rank the top 3 fixes.\"": "Have Claude compare this group's findings and rank the top three fixes, using synth-1 as the request key.",
+  "harness-router setup --provider systemone --model my-decision-model \\\n  --url https://decisions.example/v1 --key-env MY_DECISION_KEY": "Configure System One with my-decision-model at https://decisions.example/v1 using MY_DECISION_KEY from the environment. Keep its value private.",
+  "harness-router eval-router --fixture routing-cases.jsonl --decision-model decision/local\nharness-router eval-router --fixture routing-cases.jsonl --decision-model decision/subq": "Evaluate routing-cases.jsonl with decision/local.\nRepeat the evaluation with decision/subq.",
+  "harness-router enable-images --model flux3\nharness-router reload": "Select FLUX 3 for local image generation.\nReload the router.",
+  "python3.14 scripts/install-ming.py": "Use Python 3.14 to install the local Ming image worker.",
+  "HARNESS_ROUTER_VERIFY_MING=\"$HOME/.harness-router\" go test ./internal/media -run '^TestRealMingImages$' -v -count=1 -timeout=18m": "Run the real Ming image test once using ~/.harness-router, with verbose output and an 18-minute timeout.",
+  "/plugin marketplace add ryanhelms/marketplace": "Add ryanhelms/marketplace to Claude Code.",
+  "/plugin install harness-router@ryanhelms": "Install Harness Router from the ryanhelms marketplace in Claude Code.",
+  "printf '%s\\n' '{\"scope\":\"workspace\"}' | \"$router\" config get\nprintf '%s\\n' '{\"scope\":\"workspace\"}' | \"$router\" rules get\nprintf '%s\\n' '{}' | \"$router\" rules schema": "Read the routing policy for this workspace.\nShow the workspace's routing rules.\nShow me the schema for those rules.",
+  "\"$router\" setup": "Guide me through setting up the Harness Router decision model.",
+  "harness-router setup": "Guide me through setting up the Harness Router decision model.",
+  "init": "Guide me through setting up the Harness Router decision model.",
+  "\"$router\" ui": "Open the Harness Router dashboard for this workspace.",
+  "harness-router ui": "Open the Harness Router dashboard for this workspace.",
+  "harness-router ui [--print]": "Open the Harness Router dashboard for this workspace.",
+  "$router = & .\\scripts\\ensure-binary.ps1": "Use the PowerShell helper to verify the Harness Router binary and store its path in the router variable.",
+  "/approve <approval-id>": "Approve the specific pending request I identify in this attached session.",
+  "/deny <approval-id>": "Deny the pending request with the ID I specify.",
+  "/exit": "Leave the interactive session attachment.",
+  "/interrupt": "Interrupt the current turn in this attached session.",
+  "HARNESS_ROUTER_WARM_IMAGE_LIVE=1 go test ./internal/media -run '^TestWarmImageSamples$' -count=1 -v": "Run the live warm image sampling test once in the media package and show the verbose results.",
+  "attach <name>": "Install a reusable Harness Router launcher for the harness I choose.",
+  "harness-router attach <name|all>": "Install a reusable Harness Router launcher for the harness I choose.",
+  "detach <name>": "Remove the Harness Router launcher for the harness I choose.",
+  "harness-router detach <name>": "Remove the Harness Router launcher for the harness I choose.",
+  "bwrap --die-with-parent --unshare-pid --tmpfs /": "Prepare a bubblewrap session with a temporary root, isolated process IDs and shutdown when its parent exits.",
+  "claude --plugin-dir /path/to/harness-router": "Launch Claude Code using my local Harness Router checkout as the plugin directory.",
+  "codex -c …": "Launch Codex with the configuration override I provide.",
+  "codex app-server": "Start the Codex app server.",
+  "codex exec --json": "Run my request noninteractively in Codex and return its events as JSON.",
+  "codex plugin add harness-router@ryanhelms": "Add Harness Router to Codex from the ryanhelms marketplace.",
+  "codex plugin marketplace add ryanhelms/marketplace": "Add ryanhelms/marketplace to Codex.",
+  "get_config({\"scope\":\"workspace\"})": "Show this workspace's current routing policy and revision.",
+  "get_config": {
+    "harnessPrompt": "Show this workspace’s current routing policy, work types and revision.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\"}' | harness-router config get",
+    "mcp": "{\"name\":\"get_config\",\"arguments\":{\"scope\":\"workspace\"}}"
+  },
+  "config get": {
+    "harnessPrompt": "Show this workspace’s current routing policy, work types and revision.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\"}' | harness-router config get",
+    "mcp": "{\"name\":\"get_config\",\"arguments\":{\"scope\":\"workspace\"}}"
+  },
+  "harness-router config": "Show this workspace's current routing policy and revision.",
+  "config apply": {
+    "harnessPrompt": "After I confirm the preview, reset the workspace work types only if the supplied revision still matches.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"reset_work_types\":true}' | harness-router config apply",
+    "mcp": "{\"name\":\"apply_changes\",\"arguments\":{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"reset_work_types\":true}}"
+  },
+  "apply_changes": {
+    "harnessPrompt": "After I confirm the preview, reset the workspace work types only if the supplied revision still matches.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"reset_work_types\":true}' | harness-router config apply",
+    "mcp": "{\"name\":\"apply_changes\",\"arguments\":{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"reset_work_types\":true}}"
+  },
+  "config get|preview|apply|try|verify": "Read the active routing policy, preview the draft and save it only after my confirmation. Try a test prompt and verify the decision model.",
+  "harness-router config <get|preview|apply|try|verify>": "Read the active routing policy, preview the draft and save it only after my confirmation. Try a test prompt and verify the decision model.",
+  "config preview": {
+    "harnessPrompt": "Preview resetting workspace work types at the revision I supply. Leave the current settings in place.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"reset_work_types\":true}' | harness-router config preview",
+    "mcp": "{\"name\":\"preview_changes\",\"arguments\":{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"reset_work_types\":true}}"
+  },
+  "preview_changes": {
+    "harnessPrompt": "Preview resetting workspace work types at the revision I supply. Leave the current settings in place.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"reset_work_types\":true}' | harness-router config preview",
+    "mcp": "{\"name\":\"preview_changes\",\"arguments\":{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"reset_work_types\":true}}"
+  },
+  "config try": {
+    "harnessPrompt": "Show how this workspace would route “Draft a release note.” without generating a reply. Use the configured decision provider.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\",\"prompt\":\"Draft a release note.\"}' | harness-router config try",
+    "mcp": "{\"name\":\"try_prompt\",\"arguments\":{\"scope\":\"workspace\",\"prompt\":\"Draft a release note.\"}}"
+  },
+  "try_prompt": {
+    "harnessPrompt": "Show how this workspace would route “Draft a release note.” without generating a reply. Use the configured decision provider.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\",\"prompt\":\"Draft a release note.\"}' | harness-router config try",
+    "mcp": "{\"name\":\"try_prompt\",\"arguments\":{\"scope\":\"workspace\",\"prompt\":\"Draft a release note.\"}}"
+  },
+  "config verify": {
+    "harnessPrompt": "Use synthetic requests to verify the saved provider with a confidence threshold of 0.7 and a five-second timeout against the global revision I supply. Do not save the policy.",
+    "command": "printf '%s\\n' '{\"scope\":\"global\",\"revision\":\"<global-revision>\",\"decision_policy\":{\"decision_models\":[{\"provider\":\"saved\"}],\"min_confidence\":0.7,\"decision_timeout_ms\":5000}}' | harness-router config verify",
+    "mcp": "{\"name\":\"verify_decision_model\",\"arguments\":{\"scope\":\"global\",\"revision\":\"<global-revision>\",\"decision_policy\":{\"decision_models\":[{\"provider\":\"saved\"}],\"min_confidence\":0.7,\"decision_timeout_ms\":5000}}}"
+  },
+  "verify_decision_model": {
+    "harnessPrompt": "Use synthetic requests to verify the saved provider with a confidence threshold of 0.7 and a five-second timeout against the global revision I supply. Do not save the policy.",
+    "command": "printf '%s\\n' '{\"scope\":\"global\",\"revision\":\"<global-revision>\",\"decision_policy\":{\"decision_models\":[{\"provider\":\"saved\"}],\"min_confidence\":0.7,\"decision_timeout_ms\":5000}}' | harness-router config verify",
+    "mcp": "{\"name\":\"verify_decision_model\",\"arguments\":{\"scope\":\"global\",\"revision\":\"<global-revision>\",\"decision_policy\":{\"decision_models\":[{\"provider\":\"saved\"}],\"min_confidence\":0.7,\"decision_timeout_ms\":5000}}}"
+  },
+  "fanout <verb>": "Ask Claude and Codex to review this change in parallel.",
+  "fanout run": {
+    "harnessPrompt": "Ask Claude and Codex in parallel to summarize the changes in this workspace.",
+    "command": "harness-router fanout run --target claude --target codex --prompt \"Summarize the changes in this workspace.\"",
+    "mcp": "{\"name\":\"fanout_run\",\"arguments\":{\"targets\":[\"claude\",\"codex\"],\"prompt\":\"Summarize the changes in this workspace.\"}}"
+  },
+  "fanout_run": {
+    "harnessPrompt": "Ask Claude and Codex in parallel to summarize the changes in this workspace.",
+    "command": "harness-router fanout run --target claude --target codex --prompt \"Summarize the changes in this workspace.\"",
+    "mcp": "{\"name\":\"fanout_run\",\"arguments\":{\"targets\":[\"claude\",\"codex\"],\"prompt\":\"Summarize the changes in this workspace.\"}}"
+  },
+  "fanout retry": {
+    "harnessPrompt": "Retry only the failed child turn I identify with its original prompt and the new request key retry-1.",
+    "command": "harness-router fanout retry \"<turn-id>\" --key retry-1 --prompt \"<original prompt>\"",
+    "mcp": "{\"name\":\"fanout_retry\",\"arguments\":{\"id\":\"<turn-id>\",\"prompt\":\"<original prompt>\",\"key\":\"retry-1\"}}"
+  },
+  "fanout_retry": {
+    "harnessPrompt": "Retry only the failed child turn I identify with its original prompt and the new request key retry-1.",
+    "command": "harness-router fanout retry \"<turn-id>\" --key retry-1 --prompt \"<original prompt>\"",
+    "mcp": "{\"name\":\"fanout_retry\",\"arguments\":{\"id\":\"<turn-id>\",\"prompt\":\"<original prompt>\",\"key\":\"retry-1\"}}"
+  },
+  "fanout share": {
+    "harnessPrompt": "Share only the selected group’s harness names and status summary in the Agent Bus room I specify.",
+    "command": "harness-router fanout share \"<group-id>\" --room \"<room>\"",
+    "mcp": "{\"name\":\"fanout_share\",\"arguments\":{\"id\":\"<group-id>\",\"room\":\"<room>\"}}"
+  },
+  "fanout share <group-id> --room <room>": "Share the selected group's results in the Agent Bus room I confirm.",
+  "fanout_share": {
+    "harnessPrompt": "Share only the selected group’s harness names and status summary in the Agent Bus room I specify.",
+    "command": "harness-router fanout share \"<group-id>\" --room \"<room>\"",
+    "mcp": "{\"name\":\"fanout_share\",\"arguments\":{\"id\":\"<group-id>\",\"room\":\"<room>\"}}"
+  },
+  "fanout_events": {
+    "harnessPrompt": "Show up to 20 labeled events for this group.",
+    "command": "harness-router fanout events \"<group-id>\" --limit 20",
+    "mcp": "{\"name\":\"fanout_events\",\"arguments\":{\"id\":\"<group-id>\",\"limit\":20}}"
+  },
+  "fanout_results": {
+    "harnessPrompt": "Show the status, final answer and usage for each harness in this group.",
+    "command": "harness-router fanout results \"<group-id>\"",
+    "mcp": "{\"name\":\"fanout_results\",\"arguments\":{\"id\":\"<group-id>\"}}"
+  },
+  "fanout_synthesize": {
+    "harnessPrompt": "Ask Claude to compare the completed group’s findings and rank the top three fixes using the request key synth-1.",
+    "command": "harness-router fanout synthesize \"<group-id>\" --target claude --key synth-1 --prompt \"Compare findings and rank the top 3 fixes.\"",
+    "mcp": "{\"name\":\"fanout_synthesize\",\"arguments\":{\"id\":\"<group-id>\",\"target\":\"claude\",\"key\":\"synth-1\",\"prompt\":\"Compare findings and rank the top 3 fixes.\"}}"
+  },
+  "gh auth login": "Start interactive GitHub CLI sign-in so I can authenticate.",
+  "git -C vendor/source rev-parse HEAD > vendor/source.commit": "Record the current vendor/source commit in vendor/source.commit.",
+  "git subtree split --prefix=plugins/harness-router": "Extract the commit history for plugins/harness-router as a Git subtree.",
+  "harness <verb>": "List the native harnesses and show whether each is ready.",
+  "harness_list": {
+    "harnessPrompt": "List the native harnesses and show which ones are ready.",
+    "command": "harness-router harness list",
+    "mcp": "{\"name\":\"harness_list\",\"arguments\":{}}"
+  },
+  "harness list --json": "List the native harness profiles and their status as JSON.",
+  "harness set-profile --scope workspace": "Save the harness alias I choose for this workspace using the current profile revision.",
+  "harness_set_profile": {
+    "harnessPrompt": "Save review as a Codex alias for this workspace using the current profile revision.",
+    "command": "printf '%s\\n' '{\"target\":\"review\",\"scope\":\"workspace\",\"revision\":\"<revision>\",\"profile\":{\"kind\":\"codex\"}}' | harness-router harness set-profile",
+    "mcp": "{\"name\":\"harness_set_profile\",\"arguments\":{\"target\":\"review\",\"scope\":\"workspace\",\"revision\":\"<revision>\",\"profile\":{\"kind\":\"codex\"}}}"
+  },
+  "harness_doctor": {
+    "harnessPrompt": "Check the Gemini Neon profile and explain what it needs next.",
+    "command": "harness-router harness doctor gemini-neon",
+    "mcp": "{\"name\":\"harness_doctor\",\"arguments\":{\"target\":\"gemini-neon\"}}"
+  },
+  "harness_install": {
+    "harnessPrompt": "Install the native CLI for Gemini Neon from the verified release.",
+    "command": "harness-router harness install gemini-neon",
+    "mcp": "{\"name\":\"harness_install\",\"arguments\":{\"target\":\"gemini-neon\"}}"
+  },
+  "harness_login": {
+    "harnessPrompt": "Start sign-in for Gemini Neon so I can complete the vendor consent step.",
+    "command": "harness-router harness login gemini-neon",
+    "mcp": "{\"name\":\"harness_login\",\"arguments\":{\"target\":\"gemini-neon\"}}"
+  },
+  "harness_ensure": {
+    "harnessPrompt": "Check whether Gemini Neon is ready without installing anything or starting sign-in.",
+    "command": "harness-router harness ensure gemini-neon",
+    "mcp": "{\"name\":\"harness_ensure\",\"arguments\":{\"target\":\"gemini-neon\"}}"
+  },
+  "harness_operation": {
+    "harnessPrompt": "Show progress on the harness setup operation I identify.",
+    "command": "harness-router harness operation \"<operation-id>\"",
+    "mcp": "{\"name\":\"harness_operation\",\"arguments\":{\"id\":\"<operation-id>\"}}"
+  },
+  "harness_cancel": {
+    "harnessPrompt": "Cancel the harness setup operation I identify.",
+    "command": "harness-router harness cancel \"<operation-id>\"",
+    "mcp": "{\"name\":\"harness_cancel\",\"arguments\":{\"id\":\"<operation-id>\"}}"
+  },
+  "harness_profiles": {
+    "harnessPrompt": "Show the native harness profiles and aliases for this workspace.",
+    "command": "harness-router harness profiles --scope workspace",
+    "mcp": "{\"name\":\"harness_profiles\",\"arguments\":{\"scope\":\"workspace\"}}"
+  },
+  "harness_reset_profile": {
+    "harnessPrompt": "Remove the workspace override for review using the current revision so the alias inherits its global settings.",
+    "command": "harness-router harness reset-profile review --scope workspace --revision \"<revision>\"",
+    "mcp": "{\"name\":\"harness_reset_profile\",\"arguments\":{\"target\":\"review\",\"scope\":\"workspace\",\"revision\":\"<revision>\"}}"
+  },
+  "harness-router detect [--all|--json]": "Detect the coding harnesses installed on this machine.",
+  "harness-router doctor": "Check the router setup, adapters, service and binary pins and explain any failures.",
+  "harness-router doctor [--json]": "Check the router setup, adapters, service and binary pins and explain any failures.",
+  "harness-router enable-images": "Enable the installed Ming worker for local image generation.",
+  "harness-router enable-images --model ming": "Enable the installed Ming worker for local image generation.",
+  "harness-router enable-images [--model ming|flux3]": "Enable the installed Ming worker for local image generation.",
+  "harness-router eval-router [--fixture FILE] [--decision-model ID]": "Evaluate the routing policy against my local case file without generating answers.",
+  "harness-router install-skill": "Install the portable Harness Router skill and pinned binary in my skills directory.",
+  "harness-router install-skill [--dir PATH]": "Install the portable Harness Router skill and pinned binary in my skills directory.",
+  "harness-router logs": "Follow the Harness Router daemon log.",
+  "harness-router mcp": "Start the Harness Router MCP server over standard input and output for this workspace.",
+  "harness-router native-hook": "Handle the native hook event for this harness using Harness Router.",
+  "harness-router native-turn": "Evaluate the native turn I provide and tell me whether to use the provider, route locally or block it.",
+  "harness-router native-turn --harness <slug>": "Evaluate the native turn I provide and tell me whether to use the provider, route locally or block it.",
+  "harness-router native-turn [--harness NAME]": "Evaluate the native turn I provide and tell me whether to use the provider, route locally or block it.",
+  "harness-router native-turn --harness copilot": "Evaluate this native Copilot turn and show the routing decision.",
+  "harness-router plugin conformance --contract <c> -- <command>": {
+    "harnessPrompt": "This is proposed functionality. Explain how the proposal would check the plugin launched by my command against the contract I specify. Do not execute it.",
+    "command": "# Proposed syntax only\n# harness-router plugin conformance --contract <c> -- <command>"
+  },
+  "harness-router plugin dev <dir>": {
+    "harnessPrompt": "This is proposed functionality. Explain how the proposal would run the plugin in my chosen directory in development mode. Do not execute it.",
+    "command": "# Proposed syntax only\n# harness-router plugin dev <dir>"
+  },
+  "harness-router plugin new --contract <c> --lang go|ts|python": {
+    "harnessPrompt": "This is proposed functionality. Explain how the proposal would scaffold a Go plugin for my selected router contract. Do not execute it.",
+    "command": "# Proposed syntax only\n# harness-router plugin new --contract <c> --lang go|ts|python"
+  },
+  "harness-router print-env <protocol>": "Prepare the gateway environment for my selected protocol without exposing credentials in chat.",
+  "harness-router print-env <protocol> --harness <slug> --cwd <path>": "Prepare the gateway environment for this protocol, harness and workspace path. Keep credentials private.",
+  "print-env <protocol> --harness <slug> --cwd <path>": "Prepare the gateway environment for this protocol, harness and workspace path. Keep credentials private.",
+  "harness-router reload": "Reload the router's configuration and decision setup.",
+  "harness-router run <name> -- [args...]": "Launch my chosen harness through Harness Router with the arguments I provide.",
+  "harness-router run claude-code -- [args...]": "Launch Claude Code through Harness Router with my arguments.",
+  "run claude-code -- [args...]": "Launch Claude Code through Harness Router with my arguments.",
+  "harness-router run codex": "Launch Codex through Harness Router with my arguments.",
+  "harness-router run codex -- [args...]": "Launch Codex through Harness Router with my arguments.",
+  "run codex -- [args...]": "Launch Codex through Harness Router with my arguments.",
+  "harness-router run pi -- [args...]": "Launch Pi through Harness Router with my arguments.",
+  "run pi -- [args...]": "Launch Pi through Harness Router with my arguments.",
+  "harness-router serve [--port-80] [--dev-ui DIR] [--debug-payloads]": "Run the Harness Router daemon in the foreground.",
+  "harness-router service <install|uninstall|status> [--port-80] [--dry-run]": "Preview registering the router as a user service and show the proposed settings.",
+  "harness-router service install": "Register the router as my operating system's loopback service.",
+  "harness-router setup --id <alias>": "Configure the decision model using my chosen alias.",
+  "setup --id <alias>": "Configure the decision model using my chosen alias.",
+  "harness-router setup --provider local --model tev1:0.8b": "Use the smaller local tev1:0.8b model for routing decisions.",
+  "harness-router setup --provider local --model tev1:4b": "Use the local tev1:4b model for routing decisions.",
+  "setup --provider local --model tev1:4b": "Use the local tev1:4b model for routing decisions.",
+  "harness-router setup --provider subq --model subq-snap-1.3": "Use SubQ Snap 1.3 for remote routing decisions with my configured credentials.",
+  "setup --provider subq --model subq-snap-1.3": "Use SubQ Snap 1.3 for remote routing decisions with my configured credentials.",
+  "harness-router start": "Start Harness Router or reuse the running daemon and show its address.",
+  "harness-router start [--dev-ui DIR] [--debug-payloads]": "Start Harness Router or reuse the running daemon and show its address.",
+  "harness-router status": "Show the router's URL, port, build and process ID.",
+  "harness-router stop": "Stop the running Harness Router daemon.",
+  "harness-router test-route <prompt>": "Preview how the router would handle my prompt without invoking a generator.",
+  "harness-router version [--json]": "Show the installed Harness Router version and build details.",
+  "jobs list|get|cancel|retry": "List image jobs and show details for the one I select. Ask before canceling or retrying it.",
+  "list_jobs": {
+    "harnessPrompt": "List the image jobs in this workspace.",
+    "command": "harness-router jobs list",
+    "mcp": "{\"name\":\"list_jobs\",\"arguments\":{}}"
+  },
+  "get_job": {
+    "harnessPrompt": "Show the current state of the image job I select.",
+    "command": "harness-router jobs get \"<job-id>\"",
+    "mcp": "{\"name\":\"get_job\",\"arguments\":{\"id\":\"<job-id>\"}}"
+  },
+  "cancel_job": {
+    "harnessPrompt": "Cancel the queued or running image job I select.",
+    "command": "harness-router jobs cancel \"<job-id>\"",
+    "mcp": "{\"name\":\"cancel_job\",\"arguments\":{\"id\":\"<job-id>\"}}"
+  },
+  "retry_job": {
+    "harnessPrompt": "Retry the failed or canceled image job I select with its original prompt and the new request key retry-1.",
+    "command": "harness-router jobs retry \"<job-id>\" --key retry-1 --prompt \"<original prompt>\"",
+    "mcp": "{\"name\":\"retry_job\",\"arguments\":{\"id\":\"<job-id>\",\"prompt\":\"<original prompt>\",\"key\":\"retry-1\"}}"
+  },
+  "make bench": "Run the project's benchmarks.",
+  "make build": "Build Harness Router for this platform.",
+  "make check-release": "Verify the Harness Router release artifacts.",
+  "make dist": "Build the Harness Router distribution.",
+  "make test": "Run the Harness Router test suite.",
+  "make thin": "Build the thin Harness Router distribution.",
+  "npm run sync:deps -- --dry-run": "Preview dependency updates without writing changes.",
+  "ollama list": "List the models installed in Ollama.",
+  "ollama pull tev1:0.8b": "Download tev1:0.8b with Ollama.",
+  "ollama pull tev1:4b": "Download tev1:4b with Ollama.",
+  "plugin validate": {
+    "harnessPrompt": "This is proposed functionality. Explain how the proposal would validate the router plugin's manifest. Do not execute it.",
+    "command": "# Proposed syntax only\n# harness-router plugin validate"
+  },
+  "plugin verify": {
+    "harnessPrompt": "This is proposed functionality. Explain how the proposal would verify the router plugin I select. Do not execute it.",
+    "command": "# Proposed syntax only\n# harness-router plugin verify"
+  },
+  "python3.14 scripts/install-flux3.py": "Install FLUX 3 Image Klein using the Python 3.14 helper.",
+  "rules apply": {
+    "harnessPrompt": "After I approve replacing all workspace rules, save the single Draft rule that sends “draft” requests to writer. Require my supplied revision.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"rules\":[{\"name\":\"Draft\",\"enabled\":true,\"workspace\":\".\",\"keywords\":[\"draft\"],\"target\":\"writer\"}]}' | harness-router rules apply",
+    "mcp": "{\"name\":\"apply_rules\",\"arguments\":{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"rules\":[{\"name\":\"Draft\",\"enabled\":true,\"workspace\":\".\",\"keywords\":[\"draft\"],\"target\":\"writer\"}]}}"
+  },
+  "apply_rules": {
+    "harnessPrompt": "After I approve replacing all workspace rules, save the single Draft rule that sends “draft” requests to writer. Require my supplied revision.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"rules\":[{\"name\":\"Draft\",\"enabled\":true,\"workspace\":\".\",\"keywords\":[\"draft\"],\"target\":\"writer\"}]}' | harness-router rules apply",
+    "mcp": "{\"name\":\"apply_rules\",\"arguments\":{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"rules\":[{\"name\":\"Draft\",\"enabled\":true,\"workspace\":\".\",\"keywords\":[\"draft\"],\"target\":\"writer\"}]}}"
+  },
+  "rules get": {
+    "harnessPrompt": "Show the ordered routing rules and revision for this workspace.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\"}' | harness-router rules get",
+    "mcp": "{\"name\":\"get_rules\",\"arguments\":{\"scope\":\"workspace\"}}"
+  },
+  "get_rules": {
+    "harnessPrompt": "Show the ordered routing rules and revision for this workspace.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\"}' | harness-router rules get",
+    "mcp": "{\"name\":\"get_rules\",\"arguments\":{\"scope\":\"workspace\"}}"
+  },
+  "harness-router rules": "Show me the active routing rules in order.",
+  "rules get|schema|preview|apply|reset": "Read the routing rules and their schema. Preview the edits and ask before saving or resetting them.",
+  "harness-router rules <get|schema|preview|apply|reset>": "Read the routing rules and their schema. Preview the edits and ask before saving or resetting them.",
+  "rules preview": {
+    "harnessPrompt": "Preview replacing the workspace rules with a Draft rule that sends “draft” requests to writer. Test “Please draft this” for Codex at my supplied revision without saving.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"rules\":[{\"name\":\"Draft\",\"enabled\":true,\"workspace\":\".\",\"keywords\":[\"draft\"],\"target\":\"writer\"}],\"prompt\":\"Please draft this\",\"harness\":\"codex\"}' | harness-router rules preview",
+    "mcp": "{\"name\":\"preview_rules\",\"arguments\":{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"rules\":[{\"name\":\"Draft\",\"enabled\":true,\"workspace\":\".\",\"keywords\":[\"draft\"],\"target\":\"writer\"}],\"prompt\":\"Please draft this\",\"harness\":\"codex\"}}"
+  },
+  "preview_rules": {
+    "harnessPrompt": "Preview replacing the workspace rules with a Draft rule that sends “draft” requests to writer. Test “Please draft this” for Codex at my supplied revision without saving.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"rules\":[{\"name\":\"Draft\",\"enabled\":true,\"workspace\":\".\",\"keywords\":[\"draft\"],\"target\":\"writer\"}],\"prompt\":\"Please draft this\",\"harness\":\"codex\"}' | harness-router rules preview",
+    "mcp": "{\"name\":\"preview_rules\",\"arguments\":{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\",\"rules\":[{\"name\":\"Draft\",\"enabled\":true,\"workspace\":\".\",\"keywords\":[\"draft\"],\"target\":\"writer\"}],\"prompt\":\"Please draft this\",\"harness\":\"codex\"}}"
+  },
+  "rules reset": {
+    "harnessPrompt": "After I confirm, reset the workspace routing rules at the revision I supply.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\"}' | harness-router rules reset",
+    "mcp": "{\"name\":\"reset_rules\",\"arguments\":{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\"}}"
+  },
+  "reset_rules": {
+    "harnessPrompt": "After I confirm, reset the workspace routing rules at the revision I supply.",
+    "command": "printf '%s\\n' '{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\"}' | harness-router rules reset",
+    "mcp": "{\"name\":\"reset_rules\",\"arguments\":{\"scope\":\"workspace\",\"revision\":\"<workspace-revision>\"}}"
+  },
+  "rules schema": {
+    "harnessPrompt": "Show the supported routing rule fields and selectors.",
+    "command": "printf '%s\\n' '{}' | harness-router rules schema",
+    "mcp": "{\"name\":\"rule_schema\",\"arguments\":{}}"
+  },
+  "rule_schema": {
+    "harnessPrompt": "Show the supported routing rule fields and selectors.",
+    "command": "printf '%s\\n' '{}' | harness-router rules schema",
+    "mcp": "{\"name\":\"rule_schema\",\"arguments\":{}}"
+  },
+  "serve --debug-payloads": "Run the router in the foreground with payload debugging for my non-sensitive test data only.",
+  "service status": "Show the router's service registration and active URL.",
+  "service uninstall": "Remove the router's operating system service registration.",
+  "session <verb>": "List the native harness sessions.",
+  "session_list": {
+    "harnessPrompt": "List the native sessions for this workspace.",
+    "command": "harness-router session list",
+    "mcp": "{\"name\":\"session_list\",\"arguments\":{}}"
+  },
+  "session attach <id> --interactive": "Attach me to the selected native session with interactive control.",
+  "session diff": {
+    "harnessPrompt": "Show the changes since the selected isolated session started.",
+    "command": "harness-router session diff \"<session-id>\"",
+    "mcp": "{\"name\":\"session_diff\",\"arguments\":{\"id\":\"<session-id>\"}}"
+  },
+  "session_diff": {
+    "harnessPrompt": "Show the changes since the selected isolated session started.",
+    "command": "harness-router session diff \"<session-id>\"",
+    "mcp": "{\"name\":\"session_diff\",\"arguments\":{\"id\":\"<session-id>\"}}"
+  },
+  "session events": {
+    "harnessPrompt": "Show up to 20 events from the selected session.",
+    "command": "harness-router session events \"<session-id>\" --limit 20",
+    "mcp": "{\"name\":\"session_events\",\"arguments\":{\"id\":\"<session-id>\",\"limit\":20}}"
+  },
+  "session_events": {
+    "harnessPrompt": "Show up to 20 events from the selected session.",
+    "command": "harness-router session events \"<session-id>\" --limit 20",
+    "mcp": "{\"name\":\"session_events\",\"arguments\":{\"id\":\"<session-id>\",\"limit\":20}}"
+  },
+  "session_start": {
+    "harnessPrompt": "Start a read-only Codex session in this workspace.",
+    "command": "harness-router session start codex --mode read-only",
+    "mcp": "{\"name\":\"session_start\",\"arguments\":{\"target\":\"codex\",\"mode\":\"read-only\"}}"
+  },
+  "session_get": {
+    "harnessPrompt": "Show the selected native session and its current turn.",
+    "command": "harness-router session get \"<session-id>\"",
+    "mcp": "{\"name\":\"session_get\",\"arguments\":{\"id\":\"<session-id>\"}}"
+  },
+  "session_send": {
+    "harnessPrompt": "Ask the selected native session to summarize the changes in this workspace.",
+    "command": "harness-router session send \"<session-id>\" --prompt \"Summarize the changes in this workspace.\"",
+    "mcp": "{\"name\":\"session_send\",\"arguments\":{\"id\":\"<session-id>\",\"prompt\":\"Summarize the changes in this workspace.\"}}"
+  },
+  "session_retry": {
+    "harnessPrompt": "Retry the failed session turn I identify with its original prompt and the new request key retry-1.",
+    "command": "harness-router session retry \"<turn-id>\" --key retry-1 --prompt \"<original prompt>\"",
+    "mcp": "{\"name\":\"session_retry\",\"arguments\":{\"id\":\"<turn-id>\",\"prompt\":\"<original prompt>\",\"key\":\"retry-1\"}}"
+  },
+  "session_claim": {
+    "harnessPrompt": "Claim the exclusive control lease for my selected native session.",
+    "command": "harness-router session claim \"<session-id>\"",
+    "mcp": "{\"name\":\"session_claim\",\"arguments\":{\"id\":\"<session-id>\"}}"
+  },
+  "session_release": {
+    "harnessPrompt": "Release my control lease on this session.",
+    "command": "harness-router session release \"<session-id>\" --controller \"<controller>\"",
+    "mcp": "{\"name\":\"session_release\",\"arguments\":{\"id\":\"<session-id>\",\"controller\":\"<controller>\"}}"
+  },
+  "session_approve": {
+    "harnessPrompt": "Allow the specific pending request I select in this session using my controller lease.",
+    "command": "harness-router session approve \"<session-id>\" --controller \"<controller>\" --approval \"<approval-id>\" --allow",
+    "mcp": "{\"name\":\"session_approve\",\"arguments\":{\"id\":\"<session-id>\",\"controller\":\"<controller>\",\"approval\":\"<approval-id>\",\"allow\":true}}"
+  },
+  "session_interrupt": {
+    "harnessPrompt": "Interrupt the active turn in the selected session using my controller lease.",
+    "command": "harness-router session interrupt \"<session-id>\" --controller \"<controller>\"",
+    "mcp": "{\"name\":\"session_interrupt\",\"arguments\":{\"id\":\"<session-id>\",\"controller\":\"<controller>\"}}"
+  },
+  "session_stop": {
+    "harnessPrompt": "Stop the selected native session using my controller lease.",
+    "command": "harness-router session stop \"<session-id>\" --controller \"<controller>\"",
+    "mcp": "{\"name\":\"session_stop\",\"arguments\":{\"id\":\"<session-id>\",\"controller\":\"<controller>\"}}"
+  },
+  "setup --current": "Run setup using the currently selected decision model.",
+  "setup --provider local --model <installed-tag>": "Use the installed Ollama model I select to make routing decisions locally.",
+  "setup --provider systemone --model <id> --url <https-base> [--key-env NAME]": "Configure my System One decision model at the HTTPS endpoint I provide using its existing key environment variable.",
+  "start --debug-payloads": "Start the router with payload debugging for my non-sensitive test requests.",
+  "start --dev-ui": "Start the router with my local development UI directory.",
+  "stats get|traces": "Show routing statistics and the corresponding traces.",
+  "get_stats": {
+    "harnessPrompt": "Summarize routing statistics for this workspace.",
+    "command": "harness-router stats get",
+    "mcp": "{\"name\":\"get_stats\",\"arguments\":{}}"
+  },
+  "get_traces": {
+    "harnessPrompt": "Show up to 20 routing traces for this workspace.",
+    "command": "harness-router stats traces --limit 20",
+    "mcp": "{\"name\":\"get_traces\",\"arguments\":{\"limit\":20}}"
+  },
+  "sudo setcap 'cap_net_bind_service=+ep' /absolute/path/to/harness-router": "Explain how to grant the verified Harness Router executable permission to bind a low port. Ask before changing its capabilities.",
+  "sudo setcap 'cap_net_bind_service=+ep' /path/to/harness-router": "Explain how to grant the verified Harness Router executable permission to bind a low port. Ask before changing its capabilities.",
+  "/mcp": "Show me the Harness Router MCP server and verify its 44 tools are available in this workspace.",
+  "/hooks": "Show the Harness Router hooks so I can review the commands before deciding whether to trust them.",
+  "./scripts/ensure-binary.sh": "Verify the Harness Router native binary and cache it for this checkout.",
+  "harness list": {
+    "harnessPrompt": "List the native harnesses and show which ones are ready.",
+    "command": "harness-router harness list",
+    "mcp": "{\"name\":\"harness_list\",\"arguments\":{}}"
+  },
+  "harness doctor": {
+    "harnessPrompt": "Check the Gemini Neon profile and explain what it needs next.",
+    "command": "harness-router harness doctor gemini-neon",
+    "mcp": "{\"name\":\"harness_doctor\",\"arguments\":{\"target\":\"gemini-neon\"}}"
+  },
+  "harness profiles": {
+    "harnessPrompt": "Show the native harness profiles and aliases for this workspace.",
+    "command": "harness-router harness profiles --scope workspace",
+    "mcp": "{\"name\":\"harness_profiles\",\"arguments\":{\"scope\":\"workspace\"}}"
+  },
+  "harness set-profile": {
+    "harnessPrompt": "Save review as a Codex alias for this workspace using the current profile revision.",
+    "command": "printf '%s\\n' '{\"target\":\"review\",\"scope\":\"workspace\",\"revision\":\"<revision>\",\"profile\":{\"kind\":\"codex\"}}' | harness-router harness set-profile",
+    "mcp": "{\"name\":\"harness_set_profile\",\"arguments\":{\"target\":\"review\",\"scope\":\"workspace\",\"revision\":\"<revision>\",\"profile\":{\"kind\":\"codex\"}}}"
+  },
+  "harness reset-profile": {
+    "harnessPrompt": "Remove the workspace override for review using the current revision so the alias inherits its global settings.",
+    "command": "harness-router harness reset-profile review --scope workspace --revision \"<revision>\"",
+    "mcp": "{\"name\":\"harness_reset_profile\",\"arguments\":{\"target\":\"review\",\"scope\":\"workspace\",\"revision\":\"<revision>\"}}"
+  },
+  "harness install": {
+    "harnessPrompt": "Install the native CLI for Gemini Neon from the verified release.",
+    "command": "harness-router harness install gemini-neon",
+    "mcp": "{\"name\":\"harness_install\",\"arguments\":{\"target\":\"gemini-neon\"}}"
+  },
+  "harness login": {
+    "harnessPrompt": "Start sign-in for Gemini Neon so I can complete the vendor consent step.",
+    "command": "harness-router harness login gemini-neon",
+    "mcp": "{\"name\":\"harness_login\",\"arguments\":{\"target\":\"gemini-neon\"}}"
+  },
+  "harness ensure": {
+    "harnessPrompt": "Check whether Gemini Neon is ready without installing anything or starting sign-in.",
+    "command": "harness-router harness ensure gemini-neon",
+    "mcp": "{\"name\":\"harness_ensure\",\"arguments\":{\"target\":\"gemini-neon\"}}"
+  },
+  "harness operation": {
+    "harnessPrompt": "Show progress on the harness setup operation I identify.",
+    "command": "harness-router harness operation \"<operation-id>\"",
+    "mcp": "{\"name\":\"harness_operation\",\"arguments\":{\"id\":\"<operation-id>\"}}"
+  },
+  "harness cancel": {
+    "harnessPrompt": "Cancel the harness setup operation I identify.",
+    "command": "harness-router harness cancel \"<operation-id>\"",
+    "mcp": "{\"name\":\"harness_cancel\",\"arguments\":{\"id\":\"<operation-id>\"}}"
+  },
+  "session start": {
+    "harnessPrompt": "Start a read-only Codex session in this workspace.",
+    "command": "harness-router session start codex --mode read-only",
+    "mcp": "{\"name\":\"session_start\",\"arguments\":{\"target\":\"codex\",\"mode\":\"read-only\"}}"
+  },
+  "session list": {
+    "harnessPrompt": "List the native sessions for this workspace.",
+    "command": "harness-router session list",
+    "mcp": "{\"name\":\"session_list\",\"arguments\":{}}"
+  },
+  "session get": {
+    "harnessPrompt": "Show the selected native session and its current turn.",
+    "command": "harness-router session get \"<session-id>\"",
+    "mcp": "{\"name\":\"session_get\",\"arguments\":{\"id\":\"<session-id>\"}}"
+  },
+  "session send": {
+    "harnessPrompt": "Ask the selected native session to summarize the changes in this workspace.",
+    "command": "harness-router session send \"<session-id>\" --prompt \"Summarize the changes in this workspace.\"",
+    "mcp": "{\"name\":\"session_send\",\"arguments\":{\"id\":\"<session-id>\",\"prompt\":\"Summarize the changes in this workspace.\"}}"
+  },
+  "session attach": {
+    "harnessPrompt": "Attach my terminal to the selected native session with interactive control.",
+    "command": "harness-router session attach \"<session-id>\" --interactive"
+  },
+  "session claim": {
+    "harnessPrompt": "Claim the exclusive control lease for my selected native session.",
+    "command": "harness-router session claim \"<session-id>\"",
+    "mcp": "{\"name\":\"session_claim\",\"arguments\":{\"id\":\"<session-id>\"}}"
+  },
+  "session release": {
+    "harnessPrompt": "Release my control lease on this session.",
+    "command": "harness-router session release \"<session-id>\" --controller \"<controller>\"",
+    "mcp": "{\"name\":\"session_release\",\"arguments\":{\"id\":\"<session-id>\",\"controller\":\"<controller>\"}}"
+  },
+  "session approve": {
+    "harnessPrompt": "Allow the specific pending request I select in this session using my controller lease.",
+    "command": "harness-router session approve \"<session-id>\" --controller \"<controller>\" --approval \"<approval-id>\" --allow",
+    "mcp": "{\"name\":\"session_approve\",\"arguments\":{\"id\":\"<session-id>\",\"controller\":\"<controller>\",\"approval\":\"<approval-id>\",\"allow\":true}}"
+  },
+  "session interrupt": {
+    "harnessPrompt": "Interrupt the active turn in the selected session using my controller lease.",
+    "command": "harness-router session interrupt \"<session-id>\" --controller \"<controller>\"",
+    "mcp": "{\"name\":\"session_interrupt\",\"arguments\":{\"id\":\"<session-id>\",\"controller\":\"<controller>\"}}"
+  },
+  "session stop": {
+    "harnessPrompt": "Stop the selected native session using my controller lease.",
+    "command": "harness-router session stop \"<session-id>\" --controller \"<controller>\"",
+    "mcp": "{\"name\":\"session_stop\",\"arguments\":{\"id\":\"<session-id>\",\"controller\":\"<controller>\"}}"
+  },
+  "session retry": {
+    "harnessPrompt": "Retry the failed session turn I identify with its original prompt and the new request key retry-1.",
+    "command": "harness-router session retry \"<turn-id>\" --key retry-1 --prompt \"<original prompt>\"",
+    "mcp": "{\"name\":\"session_retry\",\"arguments\":{\"id\":\"<turn-id>\",\"prompt\":\"<original prompt>\",\"key\":\"retry-1\"}}"
+  },
+  "fanout watch": {
+    "harnessPrompt": "Follow the selected group’s progress in my terminal until it finishes.",
+    "command": "harness-router fanout watch \"<group-id>\""
+  },
+  "fanout events": {
+    "harnessPrompt": "Show up to 20 labeled events for this group.",
+    "command": "harness-router fanout events \"<group-id>\" --limit 20",
+    "mcp": "{\"name\":\"fanout_events\",\"arguments\":{\"id\":\"<group-id>\",\"limit\":20}}"
+  },
+  "fanout results": {
+    "harnessPrompt": "Show the status, final answer and usage for each harness in this group.",
+    "command": "harness-router fanout results \"<group-id>\"",
+    "mcp": "{\"name\":\"fanout_results\",\"arguments\":{\"id\":\"<group-id>\"}}"
+  },
+  "fanout synthesize": {
+    "harnessPrompt": "Ask Claude to compare the completed group’s findings and rank the top three fixes using the request key synth-1.",
+    "command": "harness-router fanout synthesize \"<group-id>\" --target claude --key synth-1 --prompt \"Compare findings and rank the top 3 fixes.\"",
+    "mcp": "{\"name\":\"fanout_synthesize\",\"arguments\":{\"id\":\"<group-id>\",\"target\":\"claude\",\"key\":\"synth-1\",\"prompt\":\"Compare findings and rank the top 3 fixes.\"}}"
+  },
+  "stats get": {
+    "harnessPrompt": "Summarize routing statistics for this workspace.",
+    "command": "harness-router stats get",
+    "mcp": "{\"name\":\"get_stats\",\"arguments\":{}}"
+  },
+  "stats traces": {
+    "harnessPrompt": "Show up to 20 routing traces for this workspace.",
+    "command": "harness-router stats traces --limit 20",
+    "mcp": "{\"name\":\"get_traces\",\"arguments\":{\"limit\":20}}"
+  },
+  "jobs list": {
+    "harnessPrompt": "List the image jobs in this workspace.",
+    "command": "harness-router jobs list",
+    "mcp": "{\"name\":\"list_jobs\",\"arguments\":{}}"
+  },
+  "jobs get": {
+    "harnessPrompt": "Show the current state of the image job I select.",
+    "command": "harness-router jobs get \"<job-id>\"",
+    "mcp": "{\"name\":\"get_job\",\"arguments\":{\"id\":\"<job-id>\"}}"
+  },
+  "jobs cancel": {
+    "harnessPrompt": "Cancel the queued or running image job I select.",
+    "command": "harness-router jobs cancel \"<job-id>\"",
+    "mcp": "{\"name\":\"cancel_job\",\"arguments\":{\"id\":\"<job-id>\"}}"
+  },
+  "jobs retry": {
+    "harnessPrompt": "Retry the failed or canceled image job I select with its original prompt and the new request key retry-1.",
+    "command": "harness-router jobs retry \"<job-id>\" --key retry-1 --prompt \"<original prompt>\"",
+    "mcp": "{\"name\":\"retry_job\",\"arguments\":{\"id\":\"<job-id>\",\"prompt\":\"<original prompt>\",\"key\":\"retry-1\"}}"
+  },
+  "pack": {
+    "harnessPrompt": "This is proposed functionality. Describe the proposed archive packaging step. Do not execute it.",
+    "command": "# Proposed syntax only\n# harness-router plugin pack"
+  },
+  "sign": {
+    "harnessPrompt": "This is proposed functionality. Describe the proposed plugin signing step. Do not execute it.",
+    "command": "# Proposed syntax only\n# harness-router plugin sign"
+  },
+  "install": {
+    "harnessPrompt": "This is proposed functionality. Describe the proposed plugin installation step. Do not execute it.",
+    "command": "# Proposed syntax only\n# harness-router plugin install"
+  }
+}
