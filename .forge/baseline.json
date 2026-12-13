@@ -4,27 +4,27 @@
     {
       "path": ".claude-plugin/plugin.json",
       "owner": "shared",
-      "sha256": "de051c13d8d0be6341405048667286885f014ab8c5ef77704cdffc2ff4632fe4"
+      "sha256": "14bd8b84f522dc156ff70bb1b00467fe9d1996c4045fb3d0f6ff87185eaa466b"
     },
     {
       "path": ".codex-plugin/plugin.json",
       "owner": "shared",
-      "sha256": "4e56200c1a39038cda86edf981af87dd3766ab4f45472071e2806888e36bd394"
+      "sha256": "c2480e90538c841b62c79bed44d6592dd3d12833109a7879fd77c172f7ff12f8"
     },
     {
       "path": "package.json",
       "owner": "shared",
-      "sha256": "239c1d566d7d646832fc83daab147115841893956ed0dc0a11e160de843f8377"
+      "sha256": "5f2928874a521ecefaa784671dfc9f6a095a3101392606cfc99568edf7448390"
     },
     {
       "path": "site/package.json",
       "owner": "shared",
-      "sha256": "3e00a3f642ca7b8197649ca6a0e0aca1504001c34f000b37db179a06dfbb75eb"
+      "sha256": "fc636e083613e8bf4023c4a68a84b2aaf6251ada2edff4f7cb74858db196b431"
     },
     {
       "path": "site/package-lock.json",
       "owner": "shared",
-      "sha256": "6e46c4bd82ef76a5f1e1d831e3f4a345766c46b37445fedb7f9d60fe66f8572d"
+      "sha256": "6861e25187ada42584794f8e32a697f973d87df6e01a51938f80c463f2f094ff"
     },
     {
       "path": "scripts/check-lifecycle.mts",
@@ -74,7 +74,7 @@
     {
       "path": "site/plugin.site.json",
       "owner": "shared",
-      "sha256": "6379db74f8fc019c3efe9e1522ed6f77ab3e4dec4002d6b3c4108d933d0182ee"
+      "sha256": "0a89eeb28be549f7beeb2e9bc2f14cc421c86b14c71bb9d2192baa0b058ed057"
     },
     {
       "path": "docs/index.md",
