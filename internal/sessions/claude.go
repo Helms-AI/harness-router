@@ -134,11 +134,7 @@ func (c *claudeConversation) Run(ctx context.Context, prompt string, h Hooks) (C
 				text = assistantText
 			}
 			result := Completion{Final: text, Model: model}
-			u := obj(v, "usage")
-			in, out := num(u, "input_tokens"), num(u, "output_tokens")
-			if in != nil || out != nil {
-				result.Usage = &Usage{InputTokens: in, OutputTokens: out}
-			}
+			result.Usage = claudeUsage(obj(v, "usage"))
 			return result, nil
 		}
 	}

@@ -6,8 +6,8 @@ status: stable
 tags: [reference, cli, mcp, configuration, api, environment]
 generated:
   by: plugin-forge/0.4.0
-  at: "2026-12-13T18:00:00Z"
-stale_after: "2027-06-13T00:00:00Z"
+  at: "2026-12-13T21:37:00Z"
+stale_after: "2027-06-13T21:37:00Z"
 ---
 
 # CLI, MCP Tools & Configuration Reference
@@ -29,7 +29,7 @@ This reference documents the exact CLI subcommands (`cmd/harness-router/`), 44 s
 | `harness-router logs` | Stream `~/.harness-router/daemon.log` to stdout. |
 | `harness-router doctor [--json]` | Verify setup receipt, adapter health, running daemon status, and SHA-256 wrapper pin parity. |
 | `harness-router service <install\|uninstall\|status> [--port-80] [--dry-run]` | Manage per-user LaunchAgent (macOS), systemd unit (Linux), or scheduled task (Windows). |
-| `harness-router version [--json]` | Print release version (`0.3.0`) or detailed `buildinfo` JSON. |
+| `harness-router version [--json]` | Print release version (`0.3.1`) or detailed `buildinfo` JSON. |
 
 ### Decision Setup, Evaluation & Image Workers
 
@@ -78,6 +78,19 @@ Send separate `invoke-turn` requests for distinct prompts. Use `fanout` for a si
 | `jobs` | `list` (default), `get`, `cancel`, `retry` | `--id`, `--after`, `--limit`, `--key`, `--prompt` |
 
 All five operational groups (`harness`, `session`, `fanout`, `stats`, `jobs`) also accept a single JSON object on stdin (up to `1 MiB`) when invoked without CLI flags.
+
+#### Native token accounting
+
+Use `harness-router session get <turn-id> --json` to inspect a completed turn.
+Input includes cache reads and writes. Output includes thinking. The optional
+`cache_read_tokens`, `cache_write_tokens` and `thinking_tokens` fields describe
+parts of those totals. Add only `input_tokens` and `output_tokens` for the total.
+Missing measurements are unknown.
+
+Claude Code reports separate cache counters. Router computes per-turn changes
+from cumulative Codex and Antigravity counters. When Antigravity omits usage,
+Router can read new generation metadata from the matching local conversation
+database in read-only mode. The change applies to newly recorded turns.
 
 ## MCP Server & Complete 44-Tool Catalog
 

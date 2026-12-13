@@ -265,6 +265,7 @@ func TestThreeReviewerWorkflow(t *testing.T) {
 			t.Fatalf("lost or mixed private history for %s: got %q, want %q", c.target, output, want)
 		}
 	})
+	verifyReviewerUsage(t, r, reviewers)
 	var ids, natives, turns []string
 	for _, c := range reviewers {
 		ids = append(ids, c.first.ID)
@@ -288,5 +289,43 @@ func TestThreeReviewerWorkflow(t *testing.T) {
 	}
 	if entries, err := os.ReadDir(r.workspace); err != nil || len(entries) != 0 {
 		t.Fatalf("workspace changed: %v %v", entries, err)
+	}
+}
+
+// A negative expectation means this native protocol did not report a value.
+// Codex's example split is synthetic, including its cache and reasoning data.
+func verifyReviewerUsage(t *testing.T, r *reviewRig, reviewers []reviewerCase) {
+	t.Helper()
+	type counts struct{ input, output, read, write, thinking int64 }
+	expected := map[string][2]counts{
+		"claude":      {{42914, 1266, 4338, 38574, -1}, {46645, 807, 42569, 4072, -1}},
+		"codex":       {{38000, 202, 1000, -1, 52}, {40689, 200, 38000, -1, 60}},
+		"gemini-neon": {{38225, 5237, 0, -1, 4199}, {45067, 1495, 38226, -1, 1109}},
+	}
+	value := func(p *int64) int64 {
+		if p == nil {
+			return -1
+		}
+		return *p
+	}
+	var input, output int64
+	for _, c := range reviewers {
+		for i, id := range []string{c.first.TurnID, c.second.TurnID} {
+			raw := r.command(t, nil, r.cli, "session", "get", id, "--json")
+			var resp sessions.Response
+			if err := json.Unmarshal(raw, &resp); err != nil || resp.Turn == nil || resp.Turn.Usage == nil {
+				t.Fatalf("%s turn %d missing usage: %v", c.target, i+1, err)
+			}
+			u := resp.Turn.Usage
+			got := counts{value(u.InputTokens), value(u.OutputTokens), value(u.CacheReadTokens), value(u.CacheWriteTokens), value(u.ThinkingTokens)}
+			if want := expected[c.target][i]; got != want {
+				t.Errorf("%s turn %d got %+v want %+v", c.target, i+1, got, want)
+			}
+			input += got.input
+			output += got.output
+		}
+	}
+	if input != 251540 || output != 9207 || input+output != 260747 {
+		t.Fatalf("six turns: input %d output %d total %d", input, output, input+output)
 	}
 }

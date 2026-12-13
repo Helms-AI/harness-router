@@ -138,7 +138,11 @@ func (r *reviewer) claude(q request) {
 			os.Exit(12)
 		}
 		fmt.Printf(`{"type":"system","subtype":"init","session_id":%q,"model":"fixture-claude"}`+"\n", r.id)
-		fmt.Printf(`{"type":"result","subtype":"success","session_id":%q,"result":%q}`+"\n", r.id, r.answer(q.Message.Content))
+		usage := `{"input_tokens":2,"cache_creation_input_tokens":38574,"cache_read_input_tokens":4338,"output_tokens":1266}`
+		if r.marker != "" {
+			usage = `{"input_tokens":4,"cache_creation_input_tokens":4072,"cache_read_input_tokens":42569,"output_tokens":807}`
+		}
+		fmt.Printf(`{"usage":%s,"type":"result","subtype":"success","session_id":%q,"result":%q}`+"\n", usage, r.id, r.answer(q.Message.Content))
 	default:
 		os.Exit(13)
 	}
@@ -158,8 +162,13 @@ func (r *reviewer) codex(q request) {
 		if q.Params.ThreadID != r.id || len(q.Params.Input) != 1 {
 			os.Exit(15)
 		}
+		usage := `{"inputTokens":38000,"cachedInputTokens":1000,"outputTokens":202,"reasoningOutputTokens":52}`
+		if r.marker != "" {
+			usage = `{"inputTokens":78689,"cachedInputTokens":39000,"outputTokens":402,"reasoningOutputTokens":112}`
+		}
 		text := r.answer(q.Params.Input[0].Text)
 		fmt.Printf(`{"id":%s,"result":{"turn":{"id":"turn-%s"}}}`+"\n", q.ID, q.ID)
+		fmt.Printf(`{"method":"thread/tokenUsage/updated","params":{"threadId":%q,"turnId":"turn-%s","tokenUsage":{"total":%s}}}`+"\n", r.id, q.ID, usage)
 		fmt.Printf(`{"method":"item/completed","params":{"threadId":%q,"turnId":"turn-%s","item":{"type":"agentMessage","text":%q}}}`+"\n", r.id, q.ID, text)
 		fmt.Printf(`{"method":"turn/completed","params":{"threadId":%q,"turn":{"id":"turn-%s","status":"completed"}}}`+"\n", r.id, q.ID)
 	default:
@@ -177,9 +186,13 @@ func (r *reviewer) antigravity(q request) {
 		if q.Params.SessionID != r.id || len(q.Params.Prompt) != 1 {
 			os.Exit(17)
 		}
+		usage := `{"inputTokens":38225,"cachedReadTokens":0,"outputTokens":5237,"thoughtTokens":4199,"totalTokens":43462}`
+		if r.marker != "" {
+			usage = `{"inputTokens":83292,"cachedReadTokens":38226,"outputTokens":6732,"thoughtTokens":5308,"totalTokens":90024}`
+		}
 		text := r.answer(q.Params.Prompt[0].Text)
 		fmt.Printf(`{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":%q,"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":%q}}}}`+"\n", r.id, text)
-		fmt.Printf(`{"jsonrpc":"2.0","id":%s,"result":{"stopReason":"end_turn"}}`+"\n", q.ID)
+		fmt.Printf(`{"jsonrpc":"2.0","id":%s,"result":{"stopReason":"end_turn","usage":%s}}`+"\n", q.ID, usage)
 	default:
 		os.Exit(18)
 	}

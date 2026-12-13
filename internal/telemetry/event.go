@@ -51,16 +51,19 @@ type Event struct {
 
 // Optional measurements stay absent when a native harness did not report them.
 type NativeOutcome struct {
-	ElapsedSource string   `json:"elapsed_source,omitempty"`
-	SessionID     string   `json:"session_id,omitempty"`
-	TurnID        string   `json:"turn_id,omitempty"`
-	GroupID       string   `json:"group_id,omitempty"`
-	Status        string   `json:"status"`
-	Model         string   `json:"model,omitempty"`
-	ElapsedMS     *int64   `json:"elapsed_ms,omitempty"`
-	InputTokens   *int64   `json:"input_tokens,omitempty"`
-	OutputTokens  *int64   `json:"output_tokens,omitempty"`
-	CostUSD       *float64 `json:"cost_usd,omitempty"`
+	ElapsedSource    string   `json:"elapsed_source,omitempty"`
+	SessionID        string   `json:"session_id,omitempty"`
+	TurnID           string   `json:"turn_id,omitempty"`
+	GroupID          string   `json:"group_id,omitempty"`
+	Status           string   `json:"status"`
+	Model            string   `json:"model,omitempty"`
+	ElapsedMS        *int64   `json:"elapsed_ms,omitempty"`
+	InputTokens      *int64   `json:"input_tokens,omitempty"`
+	OutputTokens     *int64   `json:"output_tokens,omitempty"`
+	CacheReadTokens  *int64   `json:"cache_read_tokens,omitempty"`
+	CacheWriteTokens *int64   `json:"cache_write_tokens,omitempty"`
+	ThinkingTokens   *int64   `json:"thinking_tokens,omitempty"`
+	CostUSD          *float64 `json:"cost_usd,omitempty"`
 }
 
 type Path struct {
