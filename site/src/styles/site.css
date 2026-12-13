@@ -352,3 +352,36 @@ html {
     outline: var(--line-width) solid currentColor;
   }
 }
+
+/* Command examples share the article width and leave inline prose readable. */
+.hd-prose .command-slot {
+  margin-block: var(--space-4);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.hd-prose td .command-slot {
+  margin: 0;
+  min-inline-size: min(17rem, 72vw);
+}
+#root .hd-prose :is(.hd-code-block,code,td)[hidden] { display: none; }
+#root .hd-prose .command-reference button {
+  display: inline;
+  min-block-size: 0;
+  min-height: 0;
+  padding: 0 var(--space-1);
+  color: var(--accent-text);
+  background: var(--bg-000);
+  font: var(--font-size-small) / var(--leading-body) var(--font-mono);
+  overflow-wrap: anywhere;
+  border: 0;
+  border-bottom: var(--line-width) dotted currentColor;
+  cursor: pointer;
+}
+#root .hd-prose .command-reference button:hover { color: var(--signal); }
+#root .hd-prose [data-command-example] code {
+  white-space: pre-wrap;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-100);
+}

@@ -1,24 +1,30 @@
-import type { SiteNavLink } from '@helms-ai/ui';
+import type { CommandExampleProps, CommandStep, SiteNavLink } from '@helms-ai/ui';
 
 export interface HarnessInstall {
+  examples?: readonly CommandExampleProps[];
   id: string;
   label: string;
   command: string;
+  harnessPrompt: string;
   note?: string;
 }
 
 export interface PluginCapability {
+  examples?: readonly CommandExampleProps[];
   kind: string;
   name: string;
   summary: string;
 }
 
 export interface QuickstartStep {
+  steps?: readonly CommandStep[];
   title: string;
   command: string;
+  harnessPrompt: string;
 }
 
 export interface ReleaseNote {
+  examples?: readonly CommandExampleProps[];
   version: string;
   date: string;
   summary: string;
@@ -31,6 +37,7 @@ export interface GuideConfig {
 }
 
 export interface PluginSiteConfig {
+  examples?: readonly CommandExampleProps[];
   guide?: GuideConfig;
   name: string;
   displayName: string;
