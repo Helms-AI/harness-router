@@ -11,6 +11,7 @@ import (
 type antigravityConversation struct {
 	rpc
 	id, model, mode, dir string
+	lastUsage            *Usage
 }
 
 func (c *antigravityConversation) ID() string { return c.id }
@@ -36,7 +37,9 @@ func openAntigravity(parent context.Context, spec Spec) (Conversation, error) {
 	}
 	params := object{"cwd": spec.Directory, "mcpServers": []object{}}
 	method := "session/new"
-	if spec.NativeID != "" {
+	if spec.NativeID == "" {
+		c.lastUsage = zeroUsage()
+	} else {
 		if at(out, "agentCapabilities", "loadSession") != true {
 			return fail(fmt.Errorf("%w: this Antigravity version cannot resume native sessions", ErrUnavailable))
 		}
@@ -223,6 +226,7 @@ func (c *antigravityConversation) Run(ctx context.Context, prompt string, h Hook
 		}
 		return nil
 	}
+	before := generationCursor(ctx, c.id)
 	res, err := c.call(ctx, "session/prompt", object{"sessionId": c.id, "prompt": []object{{"type": "text", "text": prompt}}}, handle)
 	if ctx.Err() != nil {
 		_ = c.notify("session/cancel", object{"sessionId": c.id})
@@ -237,5 +241,8 @@ func (c *antigravityConversation) Run(ctx context.Context, prompt string, h Hook
 	default:
 		return Completion{}, errors.New("Antigravity ended the turn before its final answer")
 	}
-	return Completion{Final: final.String(), Model: c.model}, nil
+	now := acpUsage(obj(res, "usage"))
+	usage := usageDelta(now, c.lastUsage)
+	c.lastUsage = now
+	return Completion{Final: final.String(), Model: c.model, Usage: before.complete(ctx, usage)}, nil
 }
