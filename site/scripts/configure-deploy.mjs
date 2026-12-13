@@ -59,6 +59,7 @@ export function renderLocalDeployWorkflow({ sitePath = '.', pluginPath = '.' } =
       ? 'node scripts/validate-deploy-config.mjs'
       : `node ${siteRel}/scripts/validate-deploy-config.mjs --site-dir ${siteRel}`;
 
+  const release = "github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository != 'Helms-AI/plugin-site-template'";
   return `# Self-contained local Cloudflare Workers Static Assets deployment workflow.
 # Runs dry-run validation & build on pull requests, and deploys version-tagged static assets on push to main.
 name: deploy-site
@@ -79,18 +80,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
+    outputs:
+      name: \${{ steps.meta.outputs.name }}
+      version: \${{ steps.meta.outputs.version }}
     env:
       SITE_PATH: "${siteRel}"
       PLUGIN_PATH: "${pluginPath}"
-      NODE_AUTH_TOKEN: \${{ secrets.PACKAGES_READ_TOKEN || github.token }}
-      CF_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CF_ACCOUNT: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -98,18 +100,9 @@ jobs:
 
       - name: Install website dependencies
         working-directory: \${{ env.SITE_PATH }}
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci --no-audit --no-fund || {
-              echo "::error::npm ci failed. If @helms-ai/* returned 403 read_package, provision PACKAGES_READ_TOKEN from Helms-AI/plugin-deploy-vault (run: npm run setup:github) or grant Actions read access on the package."
-              exit 1
-            }
-          else
-            npm install --no-audit --no-fund || {
-              echo "::error::npm install failed. If @helms-ai/* returned 403 read_package, provision PACKAGES_READ_TOKEN from Helms-AI/plugin-deploy-vault (run: npm run setup:github) or grant Actions read access on the package."
-              exit 1
-            }
-          fi
+        env:
+          NODE_AUTH_TOKEN: \${{ github.token }}
+        run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Validate local deployment configuration and OKF documentation
         run: |
@@ -172,7 +165,7 @@ jobs:
         env:
           EXPECTED_VERSION: \${{ steps.meta.outputs.version }}
         run: |
-          node -e '
+          node - <<'EOF'
             const fs = require("node:fs");
             const v = JSON.parse(fs.readFileSync("dist/version.json", "utf8"));
             if (v.version !== process.env.EXPECTED_VERSION) {
@@ -187,30 +180,61 @@ jobs:
             }
             const docs = JSON.parse(fs.readFileSync("dist/docs.json", "utf8"));
             console.log("Verified dist/version.json & OKF docs:", { version: v.version, concepts: docs.conceptCount, bundles: docs.bundles.length });
-          '
+          EOF
 
-      - name: Verify Cloudflare deployment secrets on main
-        if: github.event_name != 'pull_request' && github.repository != 'Helms-AI/plugin-site-template'
+      - name: Save the verified website
+        if: ${release}
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-site
+          path: \${{ env.SITE_PATH }}/dist/
+          if-no-files-found: error
+          retention-days: 3
+
+  deploy:
+    needs: build
+    if: ${release}
+    runs-on: ubuntu-latest
+    env:
+      SITE_PATH: "${siteRel}"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - name: Install the locked Wrangler version
+        working-directory: \${{ env.SITE_PATH }}
+        env:
+          NODE_AUTH_TOKEN: \${{ github.token }}
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-site
+          path: \${{ env.SITE_PATH }}/dist
+      - name: Check release identity
+        working-directory: \${{ env.SITE_PATH }}
+        env:
+          PLUGIN_NAME: \${{ needs.build.outputs.name }}
+          PLUGIN_VERSION: \${{ needs.build.outputs.version }}
         run: |
-          MISSING=()
-          [ -z "$CF_TOKEN" ] && MISSING+=("CLOUDFLARE_API_TOKEN")
-          [ -z "$CF_ACCOUNT" ] && MISSING+=("CLOUDFLARE_ACCOUNT_ID")
-          if [ "\${#MISSING[@]}" -gt 0 ]; then
-            echo "::error::Missing Cloudflare secret(s): \${MISSING[*]}. Run 'npm run setup:github' locally or dispatch 'provision-repo.yml' in Helms-AI/plugin-deploy-vault for $GITHUB_REPOSITORY."
-            exit 1
-          fi
-
+          jq -e --arg name "$PLUGIN_NAME" --arg version "$PLUGIN_VERSION" --arg commit "\${GITHUB_SHA:0:7}" \\
+            '.name == $name and .version == $version and .commit == $commit' dist/version.json
       - name: Deploy to Cloudflare Workers Static Assets
-        if: github.event_name != 'pull_request' && github.repository != 'Helms-AI/plugin-site-template'
         working-directory: \${{ env.SITE_PATH }}
         env:
           CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          PLUGIN_NAME: \${{ steps.meta.outputs.name }}
-          PLUGIN_VERSION: \${{ steps.meta.outputs.version }}
-          SHORT_SHA: \${{ steps.meta.outputs.short_sha }}
+          PLUGIN_NAME: \${{ needs.build.outputs.name }}
+          PLUGIN_VERSION: \${{ needs.build.outputs.version }}
         run: |
-          npx wrangler deploy \\
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Check the GitHub Actions secrets for $GITHUB_REPOSITORY with npm run setup:github."
+            exit 1
+          fi
+          SHORT_SHA="\${GITHUB_SHA:0:7}"
+          ./node_modules/.bin/wrangler deploy \\
             --tag "v\${PLUGIN_VERSION}-\${SHORT_SHA}" \\
             --message "Deploy \${PLUGIN_NAME} v\${PLUGIN_VERSION} (\${SHORT_SHA})"
 `;
@@ -219,7 +243,7 @@ jobs:
 export function renderLocalSyncDepsWorkflow({
   sitePath = '.',
   dirs = ['.'],
-  commitMode = 'pr',
+  commitMode = 'direct',
 } = {}) {
   const siteRel = sitePath === '.' ? '.' : sitePath.replace(/^\/+|\/+$/g, '');
   const scriptPath = siteRel === '.' ? 'scripts/sync-ryanhelms-deps.mjs' : `${siteRel}/scripts/sync-ryanhelms-deps.mjs`;
@@ -271,10 +295,10 @@ jobs:
       - name: Check for newer @helms-ai/* packages
         id: check
         env:
-          NODE_AUTH_TOKEN: \${{ secrets.PACKAGES_READ_TOKEN || github.token }}
+          NODE_AUTH_TOKEN: \${{ github.token }}
         run: |
           node "${scriptPath}" --dirs "$SYNC_DIRS" --scope "@helms-ai" --github-output "$GITHUB_OUTPUT" || {
-            echo "::error::Failed querying @helms-ai/* GitHub Packages. Provision PACKAGES_READ_TOKEN from Helms-AI/plugin-deploy-vault (run: npm run setup:github)."
+            echo "::error::Failed querying @helms-ai/* GitHub Packages. Grant this repository read access in each package’s Actions settings."
             exit 1
           }
 
@@ -283,7 +307,7 @@ jobs:
         if: steps.check.outputs.updated == 'true'
         continue-on-error: true
         env:
-          NODE_AUTH_TOKEN: \${{ secrets.PACKAGES_READ_TOKEN || github.token }}
+          NODE_AUTH_TOKEN: \${{ github.token }}
           TOUCHED_DIRS: \${{ steps.check.outputs.dirs }}
         run: |
           IFS=',' read -ra DIRS <<< "$TOUCHED_DIRS"
@@ -366,6 +390,16 @@ jobs:
 `;
 }
 
+const IGNORED_MAJOR_TOOLCHAIN_DEPS = [
+  'vite',
+  '@vitejs/plugin-react',
+  'vitest',
+  'typescript',
+  'jsdom',
+  '@testing-library/jest-dom',
+  '@types/node',
+];
+
 /**
  * @typedef {object} DependabotOptions
  * @property {string} [sitePath]
@@ -391,30 +425,35 @@ export function renderDependabotConfig({ sitePath = '.', hasRootPackageJson = tr
   const scoped = new Set(githubPackageDirs ?? [siteDir]);
   const dirs = new Set(hasRootPackageJson ? ['/', siteDir] : [siteDir]);
   if (scoped.has('/ui')) dirs.add('/ui');
-  const registryBlock = '    registries:\n      - github-packages\n';
+  const ignoreBlock = IGNORED_MAJOR_TOOLCHAIN_DEPS.map(
+    (dep) => `      - dependency-name: "${dep}"
+        update-types:
+          - "version-update:semver-major"`,
+  ).join('\n');
   const blocks = [...dirs]
     .map(
       (dir) => `  - package-ecosystem: npm
     directory: ${dir}
-${scoped.has(dir) ? registryBlock : ''}    schedule:
-      interval: daily
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
     groups:
       helms-ai-packages:
         patterns:
           - "@helms-ai/*"
+      dev-toolchain:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+${ignoreBlock}
     commit-message:
       prefix: "chore(deps)"`,
     )
     .join('\n');
-  const registry = [...dirs].some((dir) => scoped.has(dir)) ? `registries:
-  github-packages:
-    type: npm-registry
-    url: https://npm.pkg.github.com
-    replaces-base: false
-    token: \${{secrets.PACKAGES_READ_TOKEN}}
-` : '';
   return `version: 2
-${registry}updates:
+updates:
 ${blocks}
 `;
 }
@@ -559,13 +598,7 @@ export function configureDeploy({
       dirs: resolvedDirs,
       commitMode: resolvedCommitMode,
     },
-    vault: {
-      repository: existingDeploy.vault?.repository || 'Helms-AI/plugin-deploy-vault',
-      file: existingDeploy.vault?.file || 'vault/deploy-secrets.enc.json',
-      workflow: existingDeploy.vault?.workflow || 'provision-repo.yml',
-    },
-    requiredSecrets: ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'PACKAGES_READ_TOKEN'],
-    requiredDependabotSecrets: ['PACKAGES_READ_TOKEN'],
+    requiredSecrets: ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'],
   };
 
   const routesLine = resolvedDomain

@@ -1,12 +1,17 @@
+import type { ValidateDeployResult } from './validate-deploy-config.mjs';
+
 export interface SetupGithubDeployOptions {
   siteDir?: string;
-  mode?: 'auto' | 'dispatch' | 'local' | 'env';
-  force?: boolean;
-  includeVendor?: boolean;
-  wait?: boolean;
   dryRun?: boolean;
-  vaultFile?: string;
-  env?: Record<string, string | undefined>;
 }
 
-export declare function setupGithubDeploy(options?: SetupGithubDeployOptions): Record<string, unknown>;
+export interface SetupGithubDeployResult {
+  ok: boolean;
+  mode: 'github';
+  dryRun: boolean;
+  repoSlug: string | null;
+  settingsUrl: string | null;
+  validation: ValidateDeployResult;
+}
+
+export declare function setupGithubDeploy(options?: SetupGithubDeployOptions): SetupGithubDeployResult;
