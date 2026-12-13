@@ -75,8 +75,7 @@ func openCodex(parent context.Context, spec Spec) (Conversation, error) {
 		return fail(err)
 	}
 	if spec.NativeID == "" {
-		zero := int64(0)
-		c.lastUsage = &Usage{InputTokens: &zero, OutputTokens: &zero}
+		c.lastUsage = zeroUsage()
 	}
 	c.id = str(out, "thread", "id")
 	c.model = str(out, "model")
@@ -102,8 +101,8 @@ func (c *codexConversation) Run(ctx context.Context, prompt string, h Hooks) (Co
 		if method == "thread/tokenUsage/updated" {
 			id := str(args, "turnId")
 			total := obj(args, "tokenUsage", "total")
-			u := &Usage{InputTokens: num(total, "inputTokens"), OutputTokens: num(total, "outputTokens")}
-			if id != "" && u.InputTokens != nil && u.OutputTokens != nil {
+			u := codexUsage(total)
+			if id != "" && u != nil {
 				if id == c.lastTurn {
 					c.lastUsage = u
 				} else {
@@ -185,14 +184,8 @@ func (c *codexConversation) Run(ctx context.Context, prompt string, h Hooks) (Co
 	if final == "" {
 		final = fallback.String()
 	}
-	var usage *Usage
 	now := observed[turnID]
-	if prev := c.lastUsage; now != nil && prev != nil {
-		in, out := *now.InputTokens-*prev.InputTokens, *now.OutputTokens-*prev.OutputTokens
-		if in >= 0 && out >= 0 {
-			usage = &Usage{InputTokens: &in, OutputTokens: &out}
-		}
-	}
+	usage := usageDelta(now, c.lastUsage)
 	c.lastTurn, c.lastUsage = turnID, now
 	return Completion{Final: final, Model: model, Usage: usage}, nil
 }

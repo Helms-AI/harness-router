@@ -2,6 +2,7 @@
 
 ## 2026-12-13
 
+- Documented [native token accounting](reference/cli-and-mcp.md#native-token-accounting) for Harness Router 0.3.1.
 - Added [Plugin Forge checks](architecture/verification.md#plugin-forge-checks) for staged metadata and pull requests.
 - Documented [Harness SPI registration and agent invocation](reference/cli-and-mcp.md#harness-spi-agent-invocation), including read-only turns, session continuation and shared-prompt fan-out.
 - Switched the [project and site](architecture/verification.md) to the public `plugin-full` pack from `ryanhelms/rulebook-global-hub` and regenerated the lockfile and harness instructions.
