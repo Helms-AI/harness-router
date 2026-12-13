@@ -6,8 +6,8 @@ status: stable
 tags: [verification, benchmarks, performance, testing, website]
 generated:
   by: process:codex
-  at: "2026-12-12T21:03:03Z"
-stale_after: "2027-06-12T21:03:03Z"
+  at: "2026-12-13T05:56:33Z"
+stale_after: "2027-06-13T05:56:33Z"
 ---
 
 # Harness Router verification
@@ -120,6 +120,8 @@ python3 scripts/measure-process.py bin/linux-arm64/harness-router --cold-executa
 ```
 
 ## Website checks
+
+Both `.rules/config.json` and `site/deploy.config.json` select the public `plugin-full` pack from [ryanhelms/rulebook-global-hub](https://github.com/ryanhelms/rulebook-global-hub). Review the commit and file hashes in `.rules/hub-lock.json` when refreshing the pack. Rulebook 0.8.0 imports `AGENTS.md` through `.claude/rules/rulebook-agent-instructions.md` so project instructions stay out of the plugin root.
 
 Use [Helms-AI/harness-router](https://github.com/Helms-AI/harness-router) as the repository in both `site/plugin.site.json` and `site/deploy.config.json`. The shared packages use the `@helms-ai` scope.
 
