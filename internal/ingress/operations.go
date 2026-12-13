@@ -141,6 +141,9 @@ func (s *Server) recordManagedOutcome(o sessions.Outcome) {
 	if o.Usage != nil {
 		n.InputTokens = o.Usage.InputTokens
 		n.OutputTokens = o.Usage.OutputTokens
+		n.CacheReadTokens = o.Usage.CacheReadTokens
+		n.CacheWriteTokens = o.Usage.CacheWriteTokens
+		n.ThinkingTokens = o.Usage.ThinkingTokens
 	}
 	status := http.StatusOK
 	switch o.Status {

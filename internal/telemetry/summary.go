@@ -11,13 +11,16 @@ import (
 )
 
 type Counts struct {
-	Total        int64 `json:"total"`
-	Provider     int64 `json:"provider"`
-	Local        int64 `json:"local"`
-	Blocked      int64 `json:"blocked"`
-	Errors       int64 `json:"errors"`
-	InputTokens  int64 `json:"input_tokens"`
-	OutputTokens int64 `json:"output_tokens"`
+	Total            int64  `json:"total"`
+	Provider         int64  `json:"provider"`
+	Local            int64  `json:"local"`
+	Blocked          int64  `json:"blocked"`
+	Errors           int64  `json:"errors"`
+	InputTokens      int64  `json:"input_tokens"`
+	OutputTokens     int64  `json:"output_tokens"`
+	CacheReadTokens  *int64 `json:"cache_read_tokens,omitempty"`
+	CacheWriteTokens *int64 `json:"cache_write_tokens,omitempty"`
+	ThinkingTokens   *int64 `json:"thinking_tokens,omitempty"`
 }
 type Bucket struct {
 	Time time.Time `json:"time"`
@@ -285,6 +288,9 @@ func (s *Store) Summary(ctx context.Context, f Filter) (Summary, error) {
 		input, min(input,raw_cache) AS cached, output, input+raw_cache+output>0 AS reported,
 		coalesce(receipt->>'$.input_tokens',j->>'$.native.input_tokens',input) AS all_input,
 		coalesce(receipt->>'$.output_tokens',j->>'$.native.output_tokens',output) AS all_output,
+        coalesce(receipt->>'$.cache_read_tokens',j->>'$.native.cache_read_tokens',CASE WHEN raw_cache>0 THEN min(input,raw_cache) END) AS all_reads,
+        coalesce(receipt->>'$.cache_write_tokens',j->>'$.native.cache_write_tokens') AS all_writes,
+        coalesce(receipt->>'$.thinking_tokens',j->>'$.native.thinking_tokens') AS all_thinking,
 		coalesce(j->>'$.failovers',0) AS failovers, coalesce(j->>'$.decision_fallback',0) AS fallbacks,
 		coalesce(j->>'$.privacy_blocked',0) AS privacy,
 		CASE WHEN typeof(dec) IN ('integer','real') AND dec>=0 THEN dec END AS decision,
@@ -331,14 +337,25 @@ func scanRows(ctx context.Context, tx *sql.Tx, q string, args []any, scan func(*
 	return rows.Err()
 }
 
+// Preserve absence for windows with no measured breakdown.
+func addReported(total **int64, n *int64) {
+	if n == nil {
+		return
+	}
+	if *total == nil {
+		*total = new(int64)
+	}
+	**total += *n
+}
+
 func totalsAndBuckets(ctx context.Context, tx *sql.Tx, out *Summary, low, high int64) error {
 	step := max(int64(time.Second), (high-low)/96+1)
 	q := `SELECT (timestamp-?)/? AS b,count(*),sum(dest='provider'),sum(dest='local'),sum(privacy),sum(outcome IN (1,2)),
-		sum(all_input),sum(all_output) FROM hr_dashboard_scope GROUP BY b ORDER BY b`
+		sum(all_input),sum(all_output),sum(all_reads),sum(all_writes),sum(all_thinking) FROM hr_dashboard_scope GROUP BY b ORDER BY b`
 	err := scanRows(ctx, tx, q, []any{low, step}, func(rows *sql.Rows) error {
 		var idx int64
 		var b Bucket
-		if err := rows.Scan(&idx, &b.Total, &b.Provider, &b.Local, &b.Blocked, &b.Errors, &b.InputTokens, &b.OutputTokens); err != nil {
+		if err := rows.Scan(&idx, &b.Total, &b.Provider, &b.Local, &b.Blocked, &b.Errors, &b.InputTokens, &b.OutputTokens, &b.CacheReadTokens, &b.CacheWriteTokens, &b.ThinkingTokens); err != nil {
 			return err
 		}
 		b.Time = time.Unix(0, low+idx*step).UTC()
@@ -350,6 +367,9 @@ func totalsAndBuckets(ctx context.Context, tx *sql.Tx, out *Summary, low, high i
 		out.Errors += b.Errors
 		out.InputTokens += b.InputTokens
 		out.OutputTokens += b.OutputTokens
+		addReported(&out.CacheReadTokens, b.CacheReadTokens)
+		addReported(&out.CacheWriteTokens, b.CacheWriteTokens)
+		addReported(&out.ThinkingTokens, b.ThinkingTokens)
 		return nil
 	})
 	if err != nil {

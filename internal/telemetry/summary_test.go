@@ -31,7 +31,8 @@ func TestDashboardLatencyOutcomesReceiptsAndEmptyWindows(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := int64(25)
-	if err = s.RecordReceipt(ctx, scope.Root, events[2].ID, NativeOutcome{Status: "complete", InputTokens: &input}); err != nil {
+	reads, writes, thinking := int64(11), int64(3), int64(2)
+	if err = s.RecordReceipt(ctx, scope.Root, events[2].ID, NativeOutcome{Status: "complete", InputTokens: &input, CacheReadTokens: &reads, CacheWriteTokens: &writes, ThinkingTokens: &thinking, OutputTokens: &thinking}); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.Summary(ctx, scope)
@@ -42,6 +43,9 @@ func TestDashboardLatencyOutcomesReceiptsAndEmptyWindows(t *testing.T) {
 	want := DashboardTotals{Total: 5, WithStatus: 4, OK: 1, ClientErrors: 2, NoStatus: 1, Handoffs: 1, Reported: 2, Input: 15, Cached: 10, Output: 3, Failovers: 2, Fallbacks: 1, Privacy: 1}
 	if d.Totals != want {
 		t.Fatalf("window counts %+v want %+v", d.Totals, want)
+	}
+	if got.CacheReadTokens == nil || *got.CacheReadTokens != 21 || got.CacheWriteTokens == nil || *got.CacheWriteTokens != 3 || got.ThinkingTokens == nil || *got.ThinkingTokens != 2 || got.OutputTokens != 5 {
+		t.Fatalf("overview token accounting %+v", got.Counts)
 	}
 	if got.InputTokens != 40 || got.Errors != 2 || got.Provider != 1 {
 		t.Fatalf("overview %+v", got.Counts)
