@@ -22,6 +22,35 @@ For development, `make test` runs race tests and `make bench` runs benchmarks. `
 - Prefer zero-dependency standard-library Node ESM for plugin launchers, build scripts, and CLI tooling.
 - Keep user-facing documentation accurate when flags, manifests, or workflows change.
 
+# Strict Typing, Generics & Design Patterns
+
+All code written across every repository and language (TypeScript, Python, Go, Rust, Java, Kotlin, C#, Swift, etc.) MUST satisfy these invariants:
+
+## Strict Static Typing & Generics
+- **Maximum strictness:** Enable the strictest compiler/type-checker settings available (TS `strict: true`, `noUncheckedIndexedAccess`, `noImplicitOverride`; Python strict annotations with `Protocol`/`Generic`/`dataclass`/`TypedDict`; Go generics & typed structs; Rust strong newtypes & traits; strict nullability in JVM/.NET/Swift).
+- **Zero untyped escapes:** Never use `any`, `as any`, `<any>`, untyped `Record<string, unknown>` / `map[string]any` / bare `dict` as public API contracts or return types, or type-suppression comments unless explicitly justified at an external FFI/deserialization boundary with immediate runtime schema validation.
+- **Explicit named contracts:** Every exported function, public method, CLI action, RPC/MCP handler, and wire boundary MUST declare explicit named input/output interfaces, structs, discriminated unions, or generic types — never return inferred anonymous object literals without a named type definition.
+- **Generics end-to-end:** Use generics and parametric polymorphism (`<TContract>`, `<TRegistry>`, `<TParams, TResult>`, `<TSubject>`) for containers, clients, ports, transports, pipelines, validators, and repositories so type safety flows end-to-end without casts.
+
+## Gang of Four (GoF) Patterns
+- Apply proven GoF patterns over ad-hoc branching or monolithic functions: **Creational** (Builder, Factory Method, Abstract Factory, DI/IoC Container), **Structural** (Adapter, Facade, Decorator, Composite, Proxy), and **Behavioral** (Strategy, Chain of Responsibility, Observer, Template Method, Command, Visitor).
+- Program to interfaces/abstract base classes, prefer composition over deep inheritance, and keep concrete implementations hot-swappable.
+
+## Enterprise Integration Patterns (`enterpriseintegrationpatterns.com`)
+- Model cross-plugin, messaging, webhook, event, and workflow integrations explicitly using EIP: **Channels & Messaging** (Canonical Data Model, Envelope Wrapper, Message Channel, Publish-Subscribe Channel, Dead Letter Channel, Guaranteed Delivery / Idempotent Receiver, Correlation Identifier) and **Routing & Transformation** (Content-Based Router, Pipes and Filters, Message Translator, Message Filter, Splitter / Aggregator, Wire Tap, Claim Check).
+
+## Atomic Design (Frontend UI)
+- Structure all frontend/UI code into **Atoms** (token-driven primitives: buttons, badges, inputs, icons) -> **Molecules** (composed groups: form fields, search bars, metric cards) -> **Organisms** (domain sections: navbars, comparison grids, editors) -> **Templates** (page layout wireframes) -> **Pages** (route-bound views with state/data).
+- Reuse shared design tokens and component primitives (`@ryanhelms/tokens`, `@ryanhelms/ui` where applicable) rather than duplicating ad-hoc styles or monolithic page components.
+
+# Git Worktrees & Post-Merge Cleanup
+
+All repositories and agents MUST follow this worktree convention and cleanup lifecycle:
+
+- **Canonical path:** Create every git worktree at `~/.worktrees/<repo-name>/<task-or-issue-number>-<task-description>` (kebab-case, e.g., `~/.worktrees/rulebook/42-add-worktree-rule`). Never create ad-hoc worktrees inside the repository or sibling workspace directories.
+- **Mandatory post-merge cleanup:** Every agent MUST clean up its worktree (`git worktree remove <path>`, `git worktree prune`, and remove the merged local branch) after the branch/PR is merged.
+- **Immediate cleanup on merge detection:** You may move on to another task while waiting for a merge; however, as soon as the merge is detected complete, immediately pause to clean up the worktree, then go back to what you were doing.
+
 # Secrets and Public Repository Hygiene
 
 - Never commit API tokens, GitHub App private keys, `.env` files, or Cloudflare `account_id` values into public repositories.
@@ -61,8 +90,8 @@ For development, `make test` runs race tests and `make bench` runs benchmarks. `
 # Canonical Rulebook Discipline
 
 - Treat `.rules/` and subscribed hub rules in `.rules/hub/` as the single source of truth; never hand-edit generated projections (`AGENTS.md`, `CLAUDE.md`, `.claude/rules/`, `.agents/rules/`).
-- When a rule change applies across plugin websites, update `ryanhelms/plugin-site-rulebook-hub` and pull via `node .rules/sync.mjs --pull` rather than editing `.rules/hub/` locally.
-- For repo-specific exceptions, add a local canonical rule in `.rules/` with `overrides: "hub/plugin-site-rulebook-hub/<relPath>"`.
+- When a rule change applies across repositories, update `ryanhelms/rulebook-global-hub` (or your organization's `rulebook-hub`) and pull via `node .rules/sync.mjs --pull` (or `rulebook hub sync`) rather than editing `.rules/hub/` locally.
+- For repo-specific exceptions, add a local canonical rule in `.rules/` with `overrides: "hub/<origin-hub>/<relPath>"`.
 - Run `npm run check:rules` (`node .rules/sync.mjs --check`) in CI, pre-commit, and before opening pull requests so compiled projections never drift.
 
 # Pre-Commit Docs-Sync & Hygiene Checks
@@ -81,11 +110,11 @@ For harnesses without native path or topic rule loading (such as Codex), read th
 
 | Rule | Trigger | Scope / Topic |
 | :--- | :--- | :--- |
-| `.rules/hub/plugin-site-rulebook-hub/stacks/helms-console-ui.md` | Path match | `**/*.css`, `site/src/**`, `sites/**/src/**`, `src/**` — Helms design system (@ryanhelms/tokens + @ryanhelms/ui + @ryanhelms/docs) and accessibility floor |
-| `.rules/hub/plugin-site-rulebook-hub/stacks/plugin-authoring.md` | Path match | `.claude-plugin/**`, `.codex-plugin/**`, `.antigravity-plugin/**`, `skills/**`, `vendor.json`, `scripts/**` — Multi-harness plugin structure, manifest parity, and strict validation rules |
-| `.rules/hub/plugin-site-rulebook-hub/stacks/react-vite-plugin-site.md` | Path match | `site/**`, `sites/**`, `src/**`, `index.html`, `vite.config.*`, `.npmrc`, `package.json`, `**/deploy.config.json` — React + Vite + TypeScript plugin website structure, @ryanhelms packages, local deploy config, pre-commit hooks, and version contract |
-| `.rules/hub/plugin-site-rulebook-hub/workflows/marketplace-vendoring.md` | Topic match | How plugins vendor into ryanhelms/marketplace via shared GitHub workflows |
-| `.rules/hub/plugin-site-rulebook-hub/workflows/okf-documentation.md` | Path match | `docs/**`, `**/docs/**`, `**/deploy.config.json` — OKF 0.2 authoring schema, read-only plugin mounts, and CI documentation verification |
-| `.rules/hub/plugin-site-rulebook-hub/workflows/release-and-versioning.md` | Topic match | How to bump plugin and website versions in lockstep and release cleanly |
+| `.rules/hub/rulebook-global-hub/stacks/helms-console-ui.md` | Path match | `**/*.css`, `site/src/**`, `sites/**/src/**`, `src/**` — Helms design system (@ryanhelms/tokens + @ryanhelms/ui + @ryanhelms/docs) and accessibility floor |
+| `.rules/hub/rulebook-global-hub/stacks/plugin-authoring.md` | Path match | `.claude-plugin/**`, `.codex-plugin/**`, `.antigravity-plugin/**`, `skills/**`, `vendor.json`, `scripts/**` — Multi-harness plugin structure, manifest parity, and strict validation rules |
+| `.rules/hub/rulebook-global-hub/stacks/react-vite-plugin-site.md` | Path match | `site/**`, `sites/**`, `src/**`, `index.html`, `vite.config.*`, `.npmrc`, `package.json`, `**/deploy.config.json` — React + Vite + TypeScript plugin website structure, @ryanhelms packages, local deploy config, pre-commit hooks, and version contract |
+| `.rules/hub/rulebook-global-hub/workflows/marketplace-vendoring.md` | Topic match | How plugins vendor into ryanhelms/marketplace via shared GitHub workflows |
+| `.rules/hub/rulebook-global-hub/workflows/okf-documentation.md` | Path match | `docs/**`, `**/docs/**`, `**/deploy.config.json` — OKF 0.2 authoring schema, read-only plugin mounts, and CI documentation verification |
+| `.rules/hub/rulebook-global-hub/workflows/release-and-versioning.md` | Topic match | How to bump plugin and website versions in lockstep and release cleanly |
 | `.rules/workflows/cloudflare-static-deploy.md` | Path match | `**/wrangler.jsonc`, `**/deploy.config.json`, `.github/workflows/**` — Build plugin sites without deployment credentials and release checked artifacts from main |
 <!-- rulebook:end -->
