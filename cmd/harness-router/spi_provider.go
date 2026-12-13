@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/ryanhelms/harness-router/internal/config"
@@ -305,7 +306,14 @@ func (b *routerInvocationBackend) ListTargets(ctx context.Context, cwd string, p
 	if ctx.Err() != nil {
 		return spi.AgentInvocationListTargetsResult{}, ctx.Err()
 	}
-	configured := checkReady(b.home) == nil
+	configured := config.Token() != "" && checkReady(b.home) == nil
+	if configured {
+		rt, statusErr := service.Status(ctx, b.home)
+		configured = invocationDaemonAvailable(rt, statusErr)
+		if ctx.Err() != nil {
+			return spi.AgentInvocationListTargetsResult{}, ctx.Err()
+		}
+	}
 	targets := make([]spi.AgentTargetInfo, 0, len(infos))
 	var defaultTarget *string
 	for _, info := range infos {
@@ -406,6 +414,15 @@ func mapSessionStatus(status string) string {
 	default:
 		return "unknown"
 	}
+}
+
+// A free coordination port allows automatic startup. An incompatible
+// daemon or another account occupying the port cannot serve this profile.
+func invocationDaemonAvailable(rt service.Runtime, err error) bool {
+	if err != nil {
+		return errors.Is(err, syscall.ECONNREFUSED)
+	}
+	return rt.Version == version
 }
 
 func (b *routerInvocationBackend) runningDaemon(ctx context.Context) (service.Runtime, error) {

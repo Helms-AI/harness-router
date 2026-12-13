@@ -7,8 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
+	"github.com/ryanhelms/harness-router/internal/harnesses"
+	"github.com/ryanhelms/harness-router/internal/service"
 	"github.com/ryanhelms/harness-router/internal/spi"
 )
 
@@ -199,18 +202,28 @@ func TestRouterInvocationBackendReadOnlyAndAccessProfileCompat(t *testing.T) {
 	t.Setenv("HOME", dir)
 	t.Setenv("PATH", dir)
 
-	// Simulate real ~/.harness-router/harness-profiles.json with "access": "unrestricted"
-	profilesJSON := `{
-  "global": {
-    "claude": { "kind": "claude", "access": "unrestricted" },
-    "codex": { "kind": "codex", "access": "unrestricted" }
-  },
-  "workspaces": {}
-}`
+	// Explicit missing paths also exclude system-wide native installations.
+	type registryFixture struct {
+		Global map[string]harnesses.Profile `json:"global"`
+	}
+	profiles := registryFixture{Global: map[string]harnesses.Profile{
+		"claude":      {Kind: "claude", Access: "unrestricted"},
+		"codex":       {Kind: "codex", Access: "unrestricted"},
+		"gemini-neon": {Kind: "antigravity", Model: "fixture"},
+		"pi":          {Kind: "pi"}, "copilot": {Kind: "copilot"},
+	}}
+	for name, profile := range profiles.Global {
+		profile.Executable = filepath.Join(dir, "absent")
+		profiles.Global[name] = profile
+	}
+	data, err := json.Marshal(profiles)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(home, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "harness-profiles.json"), []byte(profilesJSON), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "harness-profiles.json"), data, 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -260,5 +273,14 @@ func TestRejectAmbiguousSPIExecution(t *testing.T) {
 		if got := p.handleLine(context.Background(), []byte(line)); got.OK || got.Error == nil {
 			t.Fatalf("accepted incompatible request %s", line)
 		}
+	}
+}
+
+func TestInvocationDaemonReadiness(t *testing.T) {
+	if !invocationDaemonAvailable(service.Runtime{}, syscall.ECONNREFUSED) || !invocationDaemonAvailable(service.Runtime{Version: version}, nil) {
+		t.Fatal("cannot start or reuse daemon")
+	}
+	if invocationDaemonAvailable(service.Runtime{}, syscall.EACCES) || invocationDaemonAvailable(service.Runtime{Version: "old"}, nil) {
+		t.Fatal("incompatible daemon reported ready")
 	}
 }
