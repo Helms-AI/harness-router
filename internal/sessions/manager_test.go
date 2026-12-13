@@ -561,3 +561,105 @@ func TestRetryTargetsOneFailedChildAndKeepsResultHistory(t *testing.T) {
 		t.Fatal(d.calls)
 	}
 }
+
+func TestResumeRejectsProfileRemapBeforeOpeningDriver(t *testing.T) {
+	for _, changed := range []Target{{Kind: "claude"}, {Kind: "codex", ProfileDir: realDir(t)}} {
+		t.Run(changed.Kind, func(t *testing.T) {
+			cwd, home := realDir(t), realDir(t)
+			driver := &scripted{calls: map[string]int{}, run: simpleRun}
+			opts := basic(driver)
+			m := openTest(t, home, opts)
+			s := do(t, m, cwd, Request{Op: "start", Target: "codex"}).Session
+			first := do(t, m, cwd, Request{Op: "send", ID: s.ID, Prompt: "first"}).Turn
+			if terminal(t, m, cwd, first.ID).Status != "completed" {
+				t.Fatal("first turn failed")
+			}
+			m.Close()
+			opts.Resolve = func(context.Context, string, string) (Target, error) { return changed, nil }
+			m = openTest(t, home, opts)
+			next := do(t, m, cwd, Request{Op: "send", ID: s.ID, Prompt: "second"}).Turn
+			got := terminal(t, m, cwd, next.ID)
+			driver.mu.Lock()
+			defer driver.mu.Unlock()
+			if got.Status != "failed" || !strings.Contains(got.Error, "profile changed") || len(driver.opened) != 1 {
+				t.Fatal(got, driver.opened)
+			}
+		})
+	}
+}
+
+func TestDispatchChecksExpectedHarnessAndModel(t *testing.T) {
+	cwd := realDir(t)
+	driver := &scripted{calls: map[string]int{}, run: simpleRun}
+	opts := basic(driver)
+	opts.Resolve = func(context.Context, string, string) (Target, error) {
+		return Target{Kind: "codex", Model: "model-a"}, nil
+	}
+	m := openTest(t, realDir(t), opts)
+	for _, bad := range []Request{{ExpectedKind: "claude"}, {ExpectedModel: "model-b"}} {
+		bad.Op, bad.Target = "start", "alias"
+		id := do(t, m, cwd, bad).Session.ID
+		eventually(t, func() bool { return do(t, m, cwd, Request{Op: "get", ID: id}).Session.Status == "failed" })
+	}
+	s := do(t, m, cwd, Request{Op: "start", Target: "alias", ExpectedKind: "codex", ExpectedModel: "model-a"}).Session
+	eventually(t, func() bool { return do(t, m, cwd, Request{Op: "get", ID: s.ID}).Session.Status == "ready" })
+	for _, bad := range []Request{{ExpectedKind: "claude"}, {ExpectedModel: "model-b"}} {
+		bad.Op, bad.ID, bad.Prompt = "send", s.ID, "mismatch"
+		if _, err := m.Do(context.Background(), cwd, bad); !errors.Is(err, ErrUnavailable) {
+			t.Fatalf("mismatched send returned %v", err)
+		}
+	}
+	next := do(t, m, cwd, Request{Op: "send", ID: s.ID, Prompt: "valid", ExpectedKind: "codex", ExpectedModel: "model-a"}).Turn
+	got := terminal(t, m, cwd, next.ID)
+	driver.mu.Lock()
+	defer driver.mu.Unlock()
+	if got.Status != "completed" || got.Model != "verified-model" || len(driver.opened) != 1 || driver.calls["codex"] != 1 {
+		t.Fatal(got, driver.opened, driver.calls)
+	}
+}
+
+func TestQueuedSendChecksExpectedHarness(t *testing.T) {
+	cwd := realDir(t)
+	driver := &scripted{calls: map[string]int{}, run: simpleRun}
+	opts := basic(driver)
+	release := make(chan struct{})
+	opts.Resolve = func(ctx context.Context, _, _ string) (Target, error) {
+		select {
+		case <-ctx.Done():
+			return Target{}, ctx.Err()
+		case <-release:
+			return Target{Kind: "codex"}, nil
+		}
+	}
+	m := openTest(t, realDir(t), opts)
+	s := do(t, m, cwd, Request{Op: "start", Target: "alias"}).Session
+	next := do(t, m, cwd, Request{Op: "send", ID: s.ID, Prompt: "mismatch", ExpectedKind: "claude"}).Turn
+	close(release)
+	if got := terminal(t, m, cwd, next.ID); got.Status != "failed" || !strings.Contains(got.Error, "requested harness") {
+		t.Fatal(got)
+	}
+	driver.mu.Lock()
+	defer driver.mu.Unlock()
+	if len(driver.calls) != 0 {
+		t.Fatal(driver.calls)
+	}
+}
+
+func TestTurnReportsClippedNativeOutput(t *testing.T) {
+	cwd := realDir(t)
+	driver := &scripted{calls: map[string]int{}, run: func(_ context.Context, _ Spec, prompt string, _ Hooks) (Completion, error) {
+		var out strings.Builder
+		appendFinal(&out, strings.Repeat("a", maxFinal-1))
+		appendFinal(&out, prompt)
+		return Completion{Final: out.String()}, nil
+	}}
+	m := openTest(t, realDir(t), basic(driver))
+	s := do(t, m, cwd, Request{Op: "start", Target: "codex"}).Session
+	for _, prompt := range []string{"x", "xyz"} {
+		next := do(t, m, cwd, Request{Op: "send", ID: s.ID, Prompt: prompt}).Turn
+		got := terminal(t, m, cwd, next.ID)
+		if got.Truncated != (len(prompt) > 1) || len(got.Final) != maxFinal || !strings.HasSuffix(got.Final, "x") {
+			t.Fatalf("got truncated=%v length=%d", got.Truncated, len(got.Final))
+		}
+	}
+}

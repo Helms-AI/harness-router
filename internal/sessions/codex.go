@@ -127,9 +127,7 @@ func (c *codexConversation) Run(ctx context.Context, prompt string, h Hooks) (Co
 			turnID = str(args, "turn", "id")
 		case "item/agentMessage/delta":
 			delta := str(args, "delta")
-			if fallback.Len()+len(delta) <= maxFinal {
-				fallback.WriteString(delta)
-			}
+			appendFinal(&fallback, delta)
 			h.Emit("delta", delta)
 		case "item/started", "item/completed":
 			item := obj(args, "item")
