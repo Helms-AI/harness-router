@@ -7,8 +7,8 @@ import (
 	"os"
 	"slices"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/media"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/media"
 )
 
 // The explicit install command seeds one editable work type. Re-running it

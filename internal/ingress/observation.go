@@ -6,9 +6,9 @@ import (
 	"net/url"
 	"strconv"
 
-	"github.com/ryanhelms/harness-router/internal/media"
-	"github.com/ryanhelms/harness-router/internal/operation"
-	"github.com/ryanhelms/harness-router/internal/telemetry"
+	"github.com/Helms-AI/harness-router/internal/media"
+	"github.com/Helms-AI/harness-router/internal/operation"
+	"github.com/Helms-AI/harness-router/internal/telemetry"
 )
 
 func (s *Server) observation(ctx context.Context, cwd string, q operation.Call) (any, error) {

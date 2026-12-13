@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/media"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/media"
 )
 
 type receiptWorker struct{}

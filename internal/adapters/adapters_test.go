@@ -14,10 +14,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryanhelms/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/config"
 	"gopkg.in/yaml.v3"
 
-	"github.com/ryanhelms/harness-router/internal/service"
+	"github.com/Helms-AI/harness-router/internal/service"
 )
 
 func rig(t *testing.T) (string, Starter) {

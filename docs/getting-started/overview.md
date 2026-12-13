@@ -6,13 +6,13 @@ status: stable
 tags: [overview, harness-router, routing, systemone, sessions, fanout, mcp]
 generated:
   by: plugin-forge/0.4.0
-  at: "2026-12-10T22:40:00Z"
-stale_after: "2027-06-10T00:00:00Z"
+  at: "2026-12-13T22:08:00Z"
+stale_after: "2027-06-13T22:08:00Z"
 ---
 
 # Harness Router Overview
 
-**Harness Router** (`v0.2.0`, module `github.com/ryanhelms/harness-router`) runs as a single, CGO-free loopback Go process (`GOMEMLIMIT=32 MiB` by default). In its default `provider_first` mode, ordinary turns stay inside your calling harness (Claude Code, Codex CLI, or Pi) with its existing provider, model, and login. When an enabled explicit rule or dynamic work type qualifies—and a verified System One decision model confirms the fit—Harness Router offloads eligible standalone tasks to local text models or sandboxed Apple Silicon MLX image workers.
+**Harness Router** (`v0.2.0`, module `github.com/Helms-AI/harness-router`) runs as a single, CGO-free loopback Go process (`GOMEMLIMIT=32 MiB` by default). In its default `provider_first` mode, ordinary turns stay inside your calling harness (Claude Code, Codex CLI, or Pi) with its existing provider, model, and login. When an enabled explicit rule or dynamic work type qualifies—and a verified System One decision model confirms the fit—Harness Router offloads eligible standalone tasks to local text models or sandboxed Apple Silicon MLX image workers.
 
 Beyond prompt-level routing, Harness Router acts as a local **workspace control plane** exposing **44 typed MCP tools** over stdio (`harness-router mcp`) and matching JSON CLI commands to manage routing policy, supervise reconnectable Claude Code, Codex, and Antigravity (`gemini-neon`) sessions, run parallel multi-harness fan-outs, inspect SQLite telemetry, and manage local image jobs.
 
@@ -31,7 +31,7 @@ Beyond prompt-level routing, Harness Router acts as a local **workspace control 
 
 ### 1. Bootstrap the checksum-verified binary
 
-Marketplace installs and thin release archives verify and cache the native binary under `~/.harness-router/bin/<target>/<sha256>/` (or `HARNESS_ROUTER_HOME`). Because `ryanhelms/harness-router` may be private, sign in with `gh auth login` first when downloading thin releases, or build from source with `make build`.
+Marketplace installs and thin release archives verify and cache the native binary under `~/.harness-router/bin/<target>/<sha256>/` (or `HARNESS_ROUTER_HOME`). Because `Helms-AI/harness-router` may be private, sign in with `gh auth login` first when downloading thin releases, or build from source with `make build`.
 
 ```sh
 # macOS / Linux (from plugin directory)

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ryanhelms/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/config"
 )
 
 func TestFlux3ReadinessAndCommandUseOnlySelectedWorker(t *testing.T) {

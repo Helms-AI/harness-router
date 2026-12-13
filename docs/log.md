@@ -2,6 +2,8 @@
 
 ## 2026-12-13
 
+- Updated the Go module to `github.com/Helms-AI/harness-router` and the installation instructions to use `Helms-AI/marketplace`. The installed catalog alias remains `ryanhelms`.
+
 - Documented [native token accounting](reference/cli-and-mcp.md#native-token-accounting) for Harness Router 0.3.1.
 - Added [Plugin Forge checks](architecture/verification.md#plugin-forge-checks) for staged metadata and pull requests.
 - Documented [Harness SPI registration and agent invocation](reference/cli-and-mcp.md#harness-spi-agent-invocation), including read-only turns, session continuation and shared-prompt fan-out.

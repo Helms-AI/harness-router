@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ryanhelms/harness-router/internal/operation"
-	"github.com/ryanhelms/harness-router/internal/sessions"
-	"github.com/ryanhelms/harness-router/internal/spi"
+	"github.com/Helms-AI/harness-router/internal/operation"
+	"github.com/Helms-AI/harness-router/internal/sessions"
+	"github.com/Helms-AI/harness-router/internal/spi"
 )
 
 type sessionCall func(context.Context, sessions.Request) (sessions.Response, error)

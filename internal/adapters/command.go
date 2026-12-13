@@ -19,9 +19,9 @@ import (
 	"strings"
 	"time"
 
-	bundled "github.com/ryanhelms/harness-router/adapters"
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/service"
+	bundled "github.com/Helms-AI/harness-router/adapters"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/service"
 )
 
 type Starter func(context.Context) (service.Runtime, error)

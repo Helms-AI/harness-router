@@ -5,9 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/ryanhelms/harness-router/internal/adapters"
-	"github.com/ryanhelms/harness-router/internal/egress"
-	"github.com/ryanhelms/harness-router/internal/service"
+	"github.com/Helms-AI/harness-router/internal/adapters"
+	"github.com/Helms-AI/harness-router/internal/egress"
+	"github.com/Helms-AI/harness-router/internal/service"
 	"io"
 	"net"
 	"net/http"
@@ -18,7 +18,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/ryanhelms/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/config"
 	"gopkg.in/yaml.v3"
 	"time"
 )

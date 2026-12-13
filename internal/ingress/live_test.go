@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/egress"
-	"github.com/ryanhelms/harness-router/internal/ingress"
-	"github.com/ryanhelms/harness-router/internal/router"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/egress"
+	"github.com/Helms-AI/harness-router/internal/ingress"
+	"github.com/Helms-AI/harness-router/internal/router"
 	"gopkg.in/yaml.v3"
 )
 

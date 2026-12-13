@@ -22,10 +22,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/ingress"
-	"github.com/ryanhelms/harness-router/internal/media"
-	"github.com/ryanhelms/harness-router/internal/telemetry"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/ingress"
+	"github.com/Helms-AI/harness-router/internal/media"
+	"github.com/Helms-AI/harness-router/internal/telemetry"
 	"gopkg.in/yaml.v3"
 )
 

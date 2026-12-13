@@ -6,13 +6,13 @@ status: draft
 tags: [architecture, plugins, sdk, slots, security]
 generated:
   by: plugin-forge/0.4.0
-  at: "2026-12-10T22:40:00Z"
-stale_after: "2027-06-10T00:00:00Z"
+  at: "2026-12-13T22:08:00Z"
+stale_after: "2027-06-13T22:08:00Z"
 ---
 
 # Plugin architecture
 
-Status: proposed RFC, 2026-12-08 (Phase 0—standalone `ryanhelms/harness-router` repository move, Go module rename, CI, and tag-driven 6-platform release workflow—landed in `v0.2.0`; Phases 1–8 remain proposed). For the **implemented `v0.2.0` runtime architecture**, see [Routing, Privacy & Gateway Architecture](routing-and-privacy.md).
+Status: proposed RFC, 2026-12-08 (Phase 0—standalone `Helms-AI/harness-router` repository move, Go module rename, CI, and tag-driven 6-platform release workflow—landed in `v0.2.0`; Phases 1–8 remain proposed). For the **implemented `v0.2.0` runtime architecture**, see [Routing, Privacy & Gateway Architecture](routing-and-privacy.md).
 
 This document is for maintainers of Harness Router. It describes how to turn the router into a small locked kernel with an SDK-based plugin system, how to make the configuration store replaceable, and how to move the router and its SDK into their own repository. Read it before starting any of the phases in [Build order](#build-order).
 
@@ -23,7 +23,7 @@ This document is for maintainers of Harness Router. It describes how to turn the
 3. **Any plugin can declare its own slots.** Other plugins fill them through the kernel broker, so grants and privacy rules hold at every depth.
 4. **Third-party code runs out of process.** JSON-RPC over stdio now, WASM later for pure functions. Go's `plugin` package is ruled out: the build is `CGO_ENABLED=0`, ships Windows targets and would need an exact toolchain match.
 5. **The SDK is schema-first and published per language.** JSON Schema is the source of truth. Go, TypeScript and Python packages are generated from it and released separately.
-6. **The router and the SDK move to `ryanhelms/harness-router`.** The marketplace keeps only the thin, checksum-pinned plugin wrapper.
+6. **The router and the SDK move to `Helms-AI/harness-router`.** The marketplace keeps only the thin, checksum-pinned plugin wrapper.
 
 ## Today's seams and where they are hard-coded
 
@@ -207,14 +207,14 @@ kernel defaults → org policy (read-only, signed) → user global → workspace
 The SDK lives in the router repository under `sdk/`:
 
 ```
-harness-router/                         module github.com/ryanhelms/harness-router
+harness-router/                         module github.com/Helms-AI/harness-router
   cmd/ internal/ adapters/ hooks/ skills/ scripts/ references/
   sdk/
     schema/          contracts as JSON Schema 2020-12, RPC methods as OpenRPC
     conformance/     language-neutral test vectors and fixtures
     examples/        one runnable plugin per contract and language
     tools/codegen/   schema → Go, TypeScript, Python types
-    go/              module github.com/ryanhelms/harness-router/sdk/go
+    go/              module github.com/Helms-AI/harness-router/sdk/go
     typescript/      npm @ryanhelms/harness-router-sdk
     python/          PyPI harness-router-sdk
 ```
@@ -267,12 +267,12 @@ func main() { serve.Run(myPlugin{}) }
 
 The plugin directory already supports a standalone source repository: see [Vendoring Harness Router](https://harness-router.helms.ai/docs/references/vendoring). Use the thin wrapper. Keep the pinned source submodule as an option for source builds only.
 
-1. Split with history: `git subtree split --prefix=plugins/harness-router`, then push to `ryanhelms/harness-router`.
-2. Rename the module from `github.com/ryanhelms/marketplace/plugins/harness-router` to `github.com/ryanhelms/harness-router` in `go.mod` and every import.
+1. Split with history: `git subtree split --prefix=plugins/harness-router`, then push to `Helms-AI/harness-router`.
+2. Rename the module from `github.com/Helms-AI/marketplace/plugins/harness-router` to `github.com/Helms-AI/harness-router` in `go.mod` and every import.
 3. Release from the new repository with tags starting at `v0.2.0`. In thin-wrapper mode, `ensure-binary.sh` already accepts any `github.com/<owner>/<repo>/releases/download/<tag>` URL. Separately, its pinned-submodule source-build mode builds either a standalone repository or the `plugins/harness-router` subdirectory.
 4. Replace `marketplace/plugins/harness-router` with the `make thin` output. `marketplace.json` keeps `source: ./plugins/harness-router`. Trim the Pi `package.json` `files` list.
 5. Have the router release workflow open a marketplace pull request with the new wrapper. Until then, run `make thin` and commit by hand.
-6. Keep the `harness-router-0.1.x` releases and assets in `ryanhelms/marketplace`. Existing installs pin them.
+6. Keep the `harness-router-0.1.x` releases and assets in `Helms-AI/marketplace`. Existing installs pin them.
 7. Update `README.md`, `AGENTS.md` and `vendoring.md`.
 
 Visibility: while the repository is private, only accounts with access can use the SDK. Make it public before third-party plugins (phase 7).
