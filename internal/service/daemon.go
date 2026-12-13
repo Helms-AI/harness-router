@@ -21,8 +21,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/ryanhelms/harness-router/internal/buildinfo"
-	"github.com/ryanhelms/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/buildinfo"
+	"github.com/Helms-AI/harness-router/internal/config"
 )
 
 // A fixed loopback listener is the cross-account lock. The per-home kernel

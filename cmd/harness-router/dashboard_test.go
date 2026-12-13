@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/ingress"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/ingress"
 )
 
 func TestFirstDashboardOpensBeforeRoutingIsEnabled(t *testing.T) {

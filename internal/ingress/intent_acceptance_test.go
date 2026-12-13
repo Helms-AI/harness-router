@@ -19,10 +19,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/harnesses"
-	"github.com/ryanhelms/harness-router/internal/sessions"
-	"github.com/ryanhelms/harness-router/internal/telemetry"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/harnesses"
+	"github.com/Helms-AI/harness-router/internal/sessions"
+	"github.com/Helms-AI/harness-router/internal/telemetry"
 	"gopkg.in/yaml.v3"
 )
 

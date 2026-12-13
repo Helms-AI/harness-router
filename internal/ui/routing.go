@@ -10,9 +10,9 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/ir"
-	"github.com/ryanhelms/harness-router/internal/router"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/ir"
+	"github.com/Helms-AI/harness-router/internal/router"
 )
 
 const routingBodyLimit = 1 << 20

@@ -13,10 +13,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/egress"
-	"github.com/ryanhelms/harness-router/internal/router"
-	"github.com/ryanhelms/harness-router/internal/spi"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/egress"
+	"github.com/Helms-AI/harness-router/internal/router"
+	"github.com/Helms-AI/harness-router/internal/spi"
 )
 
 func systemOneProbe(t *testing.T, r *http.Request, model string, refuse bool) []byte {

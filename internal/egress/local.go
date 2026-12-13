@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ryanhelms/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/config"
 )
 
 // A loopback Ollama server can front cloud-only models. Inspect the installed

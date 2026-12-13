@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/ir"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/ir"
 )
 
 // The host owns a provider handoff. No provider credential or inference

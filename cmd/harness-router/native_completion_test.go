@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ryanhelms/harness-router/internal/ingress"
+	"github.com/Helms-AI/harness-router/internal/ingress"
 )
 
 func TestNativeCompletionProjectsOnlyTerminalTurnMetadata(t *testing.T) {

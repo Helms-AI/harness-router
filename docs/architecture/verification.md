@@ -6,8 +6,8 @@ status: stable
 tags: [verification, benchmarks, performance, testing, website]
 generated:
   by: process:codex
-  at: "2026-12-13T05:56:33Z"
-stale_after: "2027-06-13T05:56:33Z"
+  at: "2026-12-13T22:08:00Z"
+stale_after: "2027-06-13T22:08:00Z"
 ---
 
 # Harness Router verification
@@ -20,7 +20,7 @@ The Pi extension, native prompt hooks, Harness SPI behavior and binary distribut
 
 ## 0.2.0 release
 
-The router moved to the standalone `github.com/ryanhelms/harness-router` Go module with dedicated GitHub Actions CI (`.github/workflows/ci.yml` running `make test`, `make dist`, and `make check-release`) and a tag-driven `v<version>` release workflow (`.github/workflows/release.yml`) that rebuilds all six CGO-free targets, verifies committed checksum pins in `vendor/checksums.json` and `.mcp.json`, and publishes both `harness-router-bundle.tar.gz` and `harness-router-thin.tar.gz`. The optional `fanout share` Agent Bus integration was updated to pin Agent Bus `0.5.0` and resolve installed caches via `CODEX_HOME` and `CLAUDE_CONFIG_DIR` (or an operator override in `~/.harness-router/agent-bus-share.json`).
+The router moved to the standalone `github.com/Helms-AI/harness-router` Go module with dedicated GitHub Actions CI (`.github/workflows/ci.yml` running `make test`, `make dist`, and `make check-release`) and a tag-driven `v<version>` release workflow (`.github/workflows/release.yml`) that rebuilds all six CGO-free targets, verifies committed checksum pins in `vendor/checksums.json` and `.mcp.json`, and publishes both `harness-router-bundle.tar.gz` and `harness-router-thin.tar.gz`. The optional `fanout share` Agent Bus integration was updated to pin Agent Bus `0.5.0` and resolve installed caches via `CODEX_HOME` and `CLAUDE_CONFIG_DIR` (or an operator override in `~/.harness-router/agent-bus-share.json`).
 
 ## 0.1.2 release
 

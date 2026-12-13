@@ -10,9 +10,9 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/ryanhelms/harness-router/internal/harnesses"
-	"github.com/ryanhelms/harness-router/internal/service"
-	"github.com/ryanhelms/harness-router/internal/spi"
+	"github.com/Helms-AI/harness-router/internal/harnesses"
+	"github.com/Helms-AI/harness-router/internal/service"
+	"github.com/Helms-AI/harness-router/internal/spi"
 )
 
 type mockInvocationBackend struct {

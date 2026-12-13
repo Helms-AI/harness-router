@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/ingress"
-	"github.com/ryanhelms/harness-router/internal/service"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/ingress"
+	"github.com/Helms-AI/harness-router/internal/service"
 )
 
 var completedModel = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_./-]{0,127}$`)

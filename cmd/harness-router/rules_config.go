@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/ir"
-	"github.com/ryanhelms/harness-router/internal/router"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/ir"
+	"github.com/Helms-AI/harness-router/internal/router"
 )
 
 func runRules(args []string, in io.Reader, out io.Writer) error {

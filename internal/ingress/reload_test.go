@@ -5,7 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/ryanhelms/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/config"
 	"gopkg.in/yaml.v3"
 	"io"
 	"net/http"

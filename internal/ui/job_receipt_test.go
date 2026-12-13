@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryanhelms/harness-router/internal/media"
+	"github.com/Helms-AI/harness-router/internal/media"
 )
 
 func TestImageReceiptsAreIsolatedFromWorkspaceAndEditorSessions(t *testing.T) {

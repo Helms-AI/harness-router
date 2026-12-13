@@ -17,7 +17,7 @@ To publish a new version:
 5. If the workflow's rebuild differs, upload the six binaries and `checksums.json` from your `dist/release/` and both archives from `dist/` to the release by hand.
 6. For a third-party marketplace, extract `dist/harness-router-thin.tar.gz` into the plugin directory and point the catalog at it. To use your own HTTPS mirror, supply `BASE_URL` when running `make thin` or set `HARNESS_ROUTER_RELEASE_BASE_URL` during installation. Every mirror must serve the bytes pinned in the wrapper.
 
-Releases up to `harness-router-0.1.2` stay in `ryanhelms/marketplace`; installs pinned to them keep working.
+Releases up to `harness-router-0.1.2` stay in `Helms-AI/marketplace`; installs pinned to them keep working.
 
 ## Pinned source submodule
 

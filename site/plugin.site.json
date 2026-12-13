@@ -4,7 +4,7 @@
   "version": "0.3.1",
   "headline": "Workspace model routing, native session supervision, and multi-harness fan-out",
   "summary": "Single-process loopback Go router that keeps ordinary turns in your calling harness, offloads eligible standalone tasks via System One decision models (Tev1 / SubQ Snap) or sandboxed Apple Silicon MLX image workers, and supervises Claude Code, Codex, and Antigravity sessions with 44 typed MCP tools.",
-  "marketplace": "ryanhelms/marketplace",
+  "marketplace": "Helms-AI/marketplace",
   "marketplaceAlias": "ryanhelms",
   "repository": "https://github.com/Helms-AI/harness-router",
   "license": "MIT",
@@ -13,15 +13,15 @@
     {
       "id": "claude",
       "label": "Claude Code",
-      "harnessPrompt": "Add ryanhelms/marketplace to Claude Code.\nInstall Harness Router from that marketplace.",
-      "command": "/plugin marketplace add ryanhelms/marketplace && /plugin install harness-router@ryanhelms",
+      "harnessPrompt": "Add Helms-AI/marketplace to Claude Code.\nInstall Harness Router from that marketplace.",
+      "command": "/plugin marketplace add Helms-AI/marketplace && /plugin install harness-router@ryanhelms",
       "note": "Installs UserPromptSubmit/Stop hooks, 44-tool stdio MCP server, and harness-router skill; run ./scripts/ensure-binary.sh once to verify and cache the native binary."
     },
     {
       "id": "codex",
       "label": "OpenAI Codex",
-      "harnessPrompt": "Add ryanhelms/marketplace to Codex.\nInstall Harness Router from it.",
-      "command": "codex plugin marketplace add ryanhelms/marketplace && codex plugin add harness-router@ryanhelms",
+      "harnessPrompt": "Add Helms-AI/marketplace to Codex.\nInstall Harness Router from it.",
+      "command": "codex plugin marketplace add Helms-AI/marketplace && codex plugin add harness-router@ryanhelms",
       "note": "Installs Codex hooks, 44-tool stdio MCP server, and skill; review and trust the hook in /hooks and bootstrap via ./scripts/ensure-binary.sh."
     },
     {
@@ -136,7 +136,7 @@
     {
       "version": "0.2.0",
       "date": "2026-12-08",
-      "summary": "Standalone github.com/ryanhelms/harness-router module and tag-driven 6-platform release workflow, Agent Bus 0.5.0 fan-out share pin, and harness-router.helms.ai OKF 0.2 docs portal."
+      "summary": "Standalone github.com/Helms-AI/harness-router module and tag-driven 6-platform release workflow, Agent Bus 0.5.0 fan-out share pin, and harness-router.helms.ai OKF 0.2 docs portal."
     },
     {
       "version": "0.1.2",

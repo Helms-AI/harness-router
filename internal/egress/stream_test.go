@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/ryanhelms/harness-router/internal/ir"
+	"github.com/Helms-AI/harness-router/internal/ir"
 	"io"
 	"net/http/httptest"
 	"strings"

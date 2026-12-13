@@ -65,7 +65,7 @@ def build_one(target, staging):
     output.parent.mkdir()
     env = dict(os.environ, GOWORK="off", CGO_ENABLED="0", GOOS=system, GOARCH=arch)
     subprocess.run(["go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false",
-                    f"-ldflags=-s -w -X github.com/ryanhelms/harness-router/internal/buildinfo.Source={source_stamp()}", "-o", str(output), "./cmd/harness-router"],
+                    f"-ldflags=-s -w -X github.com/Helms-AI/harness-router/internal/buildinfo.Source={source_stamp()}", "-o", str(output), "./cmd/harness-router"],
                    cwd=ROOT, env=env, check=True)
     info = subprocess.check_output(["go", "version", "-m", str(output)], text=True).splitlines()
     flags = {line.strip().removeprefix("build\t") for line in info if line.strip().startswith("build\t")}

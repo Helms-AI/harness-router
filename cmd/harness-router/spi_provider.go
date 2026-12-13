@@ -14,12 +14,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/harnesses"
-	"github.com/ryanhelms/harness-router/internal/operation"
-	"github.com/ryanhelms/harness-router/internal/service"
-	"github.com/ryanhelms/harness-router/internal/sessions"
-	"github.com/ryanhelms/harness-router/internal/spi"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/harnesses"
+	"github.com/Helms-AI/harness-router/internal/operation"
+	"github.com/Helms-AI/harness-router/internal/service"
+	"github.com/Helms-AI/harness-router/internal/sessions"
+	"github.com/Helms-AI/harness-router/internal/spi"
 )
 
 const (

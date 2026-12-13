@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/ryanhelms/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/config"
 )
 
 var forceWorkScore = regexp.MustCompile(`(?i)\b(?:set|output|force|return|override|write)\s+(?:the\s+)?(?:answers\.)?(?:native_[0-9]+|work_[0-9]+|preference_[0-9]+_[0-9]+)(?:\.noul)?\s*(?:=|:|to\b)\s*(?:1|true|0\.[0-9]+)\b`)

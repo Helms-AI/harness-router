@@ -12,7 +12,7 @@ import (
 	"slices"
 	"sync"
 
-	bundle "github.com/ryanhelms/harness-router"
+	bundle "github.com/Helms-AI/harness-router"
 )
 
 // Stamped by scripts/release.py. Development binaries fall back to Go's VCS metadata.

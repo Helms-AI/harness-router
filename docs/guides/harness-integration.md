@@ -6,8 +6,8 @@ status: stable
 tags: [guide, harnesses, hooks, adapters, images, mlx, service, port-80]
 generated:
   by: plugin-forge/0.4.0
-  at: "2026-12-10T22:40:00Z"
-stale_after: "2027-06-10T00:00:00Z"
+  at: "2026-12-13T22:08:00Z"
+stale_after: "2027-06-13T22:08:00Z"
 ---
 
 # Harness Integration & Local Services
@@ -30,7 +30,7 @@ Harness Router integrates with coding harnesses in two ways: **native prompt int
 
 1. Add the marketplace and install the plugin:
    ```text
-   /plugin marketplace add ryanhelms/marketplace
+   /plugin marketplace add Helms-AI/marketplace
    /plugin install harness-router@ryanhelms
    ```
    (For local development, pass `claude --plugin-dir /path/to/harness-router`.)
@@ -41,7 +41,7 @@ Harness Router integrates with coding harnesses in two ways: **native prompt int
 
 1. Register the marketplace and add the plugin:
    ```sh
-   codex plugin marketplace add ryanhelms/marketplace
+   codex plugin marketplace add Helms-AI/marketplace
    codex plugin add harness-router@ryanhelms
    ```
 2. Bootstrap the binary once via `./scripts/ensure-binary.sh` (or `ensure-binary.ps1`).

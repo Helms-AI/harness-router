@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/telemetry"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/telemetry"
 )
 
 func TestMatchedWorkRuleDispatchAndTrace(t *testing.T) {

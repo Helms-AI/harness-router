@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ryanhelms/harness-router/internal/config"
-	"github.com/ryanhelms/harness-router/internal/service"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/service"
 )
 
 var ErrOperation = errors.New("onboarding operation is unavailable in this workspace")

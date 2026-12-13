@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ryanhelms/harness-router/internal/sessions"
-	"github.com/ryanhelms/harness-router/internal/spi"
+	"github.com/Helms-AI/harness-router/internal/sessions"
+	"github.com/Helms-AI/harness-router/internal/spi"
 )
 
 // Exercise the real session ledger and turn lifecycle without launching a CLI.

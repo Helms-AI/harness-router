@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	bundled "github.com/ryanhelms/harness-router/adapters"
+	bundled "github.com/Helms-AI/harness-router/adapters"
 )
 
 const wrappedHook = "HARNESS_ROUTER_WRAPPER_HOOK_ACTIVE"

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ryanhelms/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/config"
 )
 
 func TestConfigCLIValidatesCombinedDraftAndAcknowledgesServingRevision(t *testing.T) {
