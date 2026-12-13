@@ -26,6 +26,7 @@ type Profile struct {
 	Model       string `json:"model,omitempty"`
 	Directory   string `json:"profile_dir,omitempty"`
 	Executable  string `json:"executable,omitempty"`
+	Access      string `json:"access,omitempty"`
 }
 
 var defaults = map[string]Profile{

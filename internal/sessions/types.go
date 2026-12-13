@@ -48,6 +48,8 @@ type Request struct {
 	Op               string   `json:"op"`
 	ID               string   `json:"id,omitempty"`
 	Target           string   `json:"target,omitempty"`
+	ExpectedKind     string   `json:"expected_kind,omitempty"`
+	ExpectedModel    string   `json:"expected_model,omitempty"`
 	Targets          []string `json:"targets,omitempty"`
 	Prompt           string   `json:"prompt,omitempty"`
 	After            uint64   `json:"after,omitempty"`
@@ -88,6 +90,7 @@ type Turn struct {
 	Model           string   `json:"model,omitempty"`
 	Final           string   `json:"final,omitempty"`
 	OutputAvailable bool     `json:"output_available"`
+	Truncated       bool     `json:"truncated,omitempty"`
 	Error           string   `json:"error,omitempty"`
 	ElapsedMS       int64    `json:"elapsed_ms,omitempty"`
 	Usage           *Usage   `json:"usage,omitempty"`

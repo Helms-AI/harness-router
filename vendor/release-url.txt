@@ -1,1 +1,1 @@
-https://github.com/Helms-AI/harness-router/releases/download/v0.2.1
+https://github.com/Helms-AI/harness-router/releases/download/v0.3.0

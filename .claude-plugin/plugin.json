@@ -7,5 +7,5 @@
   "skills": "./skills/",
   "hooks": "./hooks/claude-code.json",
   "mcpServers": "./.mcp.json",
-  "version": "0.2.1"
+  "version": "0.3.0"
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/ryanhelms/harness-router/internal/config"
 	"github.com/ryanhelms/harness-router/internal/egress"
 	"github.com/ryanhelms/harness-router/internal/router"
+	"github.com/ryanhelms/harness-router/internal/spi"
 )
 
 func systemOneProbe(t *testing.T, r *http.Request, model string, refuse bool) []byte {
@@ -44,6 +45,7 @@ func systemOneProbe(t *testing.T, r *http.Request, model string, refuse bool) []
 
 func TestLocalSetupCLIProbesBeforeWriting(t *testing.T) {
 	home := t.TempDir()
+	t.Setenv("HARNESS_SPI_HOME", t.TempDir())
 	t.Setenv("HARNESS_ROUTER_TOKEN", "test-token")
 	var shows, votes atomic.Int32
 	var refuse atomic.Bool
@@ -74,6 +76,19 @@ func TestLocalSetupCLIProbesBeforeWriting(t *testing.T) {
 	if err := try("--provider", "local", "--model", "tev1:4b", "--local-url", model.URL); err != nil {
 		t.Fatal(err)
 	}
+	descriptor := filepath.Join(os.Getenv("HARNESS_SPI_HOME"), "contracts", spi.ContractAgentInvocation, "providers", "harness-router.json")
+	data, err := os.ReadFile(descriptor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var provider spi.ProviderDescriptor
+	if err := json.Unmarshal(data, &provider); err != nil {
+		t.Fatal(err)
+	}
+	executable, err := os.Executable()
+	if err != nil || provider.Contract != spi.ContractAgentInvocation || provider.Exec == nil || provider.Exec.Command != executable {
+		t.Fatalf("setup did not register the invocation executable: %+v, %v", provider, err)
+	}
 	if shows.Load() != 1 || votes.Load() != 3 {
 		t.Fatalf("local checks=%d votes=%d", shows.Load(), votes.Load())
 	}
@@ -98,6 +113,7 @@ func (f setupTransport) RoundTrip(r *http.Request) (*http.Response, error) { ret
 
 func TestSubQPresetVerifiesRemoteWithoutLocalEngine(t *testing.T) {
 	home := t.TempDir()
+	t.Setenv("HARNESS_SPI_HOME", t.TempDir())
 	t.Setenv("SUBQ_API_KEY", "fixture-secret")
 	t.Setenv("HARNESS_ROUTER_TOKEN", "fixture-token")
 	calls := 0
@@ -127,6 +143,7 @@ func TestSubQPresetVerifiesRemoteWithoutLocalEngine(t *testing.T) {
 
 func TestSetupSwitchesSystemOneProvidersWithoutOverwritingAliases(t *testing.T) {
 	home := t.TempDir()
+	t.Setenv("HARNESS_SPI_HOME", t.TempDir())
 	t.Setenv("HARNESS_ROUTER_TOKEN", "fixture-token")
 	t.Setenv("TEST_PLUGIN_DECISION_BEARER", "fixture-key")
 	cli := egress.New()
@@ -204,6 +221,7 @@ func TestCustomSetupRejectsAmbiguousOrUnsafeOptionsBeforeIO(t *testing.T) {
 
 func TestLocalSetupRejectsChatOnlyWeightsBeforeAnyDecision(t *testing.T) {
 	home := t.TempDir()
+	t.Setenv("HARNESS_SPI_HOME", t.TempDir())
 	cli := egress.New()
 	var calls int
 	cli.HTTP.Transport = setupTransport(func(r *http.Request) (*http.Response, error) {

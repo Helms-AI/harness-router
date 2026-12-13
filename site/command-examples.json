@@ -470,6 +470,8 @@
   "harness-router install-skill": "Install the portable Harness Router skill and pinned binary in my skills directory.",
   "harness-router install-skill [--dir PATH]": "Install the portable Harness Router skill and pinned binary in my skills directory.",
   "harness-router logs": "Follow the Harness Router daemon log.",
+  "harness-router spi-register [--force]": "Register this Harness Router executable as the agent-invocation provider. Show the descriptor path or the reason registration was skipped. Ask before forcing global registration.",
+  "harness-router spi-provider [--contract agent-invocation@0.1]": "Start the Harness Router agent-invocation@0.1 provider over standard input and output in this workspace.",
   "harness-router mcp": "Start the Harness Router MCP server over standard input and output for this workspace.",
   "harness-router native-hook": "Handle the native hook event for this harness using Harness Router.",
   "harness-router native-turn": "Evaluate the native turn I provide and tell me whether to use the provider, route locally or block it.",
