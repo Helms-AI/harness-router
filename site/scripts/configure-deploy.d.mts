@@ -25,9 +25,7 @@ export function configureDeploy(opts?: {
     repository: string;
     marketplace: string;
     cloudflare: { workerName: string; customDomain: string; compatibilityDate: string };
-    vault: { repository: string; file: string; workflow: string };
     requiredSecrets: string[];
-    requiredDependabotSecrets: string[];
   };
   filesUpdated: string[];
   validation: DeployValidationResult | { ok: boolean; dryRun: boolean };

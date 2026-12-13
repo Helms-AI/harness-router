@@ -25,7 +25,8 @@ For development, `make test` runs race tests and `make bench` runs benchmarks. `
 # Secrets and Public Repository Hygiene
 
 - Never commit API tokens, GitHub App private keys, `.env` files, or Cloudflare `account_id` values into public repositories.
-- Store source-controlled deployment secrets solely in the private AES-256-GCM encrypted `ryanhelms/plugin-deploy-vault` and provision them per-repo into GitHub Actions secrets (`APP_PRIVATE_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PACKAGES_READ_TOKEN`) and Dependabot secrets (`PACKAGES_READ_TOKEN`).
+- Use GitHub Actions secrets for deployment. On GitHub Free, grant public sites access through selected organization repositories. Use repository secrets for private or personal sites. Keep each owner's credentials separate. Check for same-name repository overrides before rotating a shared secret.
+- Use GitHub's workflow token with package read access. Keep GitHub App keys for synchronization and marketplace publishing separate from deployment. Inspect secret names only. Never put secret values in chat, logs, documents or files.
 - Never reference private lab domains, internal IP ranges, or private-only infrastructure in public plugins or templates.
 - Verify downloaded CI tools and release binaries against pinned SHA-256 checksums or detached signatures.
 
@@ -83,8 +84,8 @@ For harnesses without native path or topic rule loading (such as Codex), read th
 | `.rules/hub/plugin-site-rulebook-hub/stacks/helms-console-ui.md` | Path match | `**/*.css`, `site/src/**`, `sites/**/src/**`, `src/**` — Helms design system (@ryanhelms/tokens + @ryanhelms/ui + @ryanhelms/docs) and accessibility floor |
 | `.rules/hub/plugin-site-rulebook-hub/stacks/plugin-authoring.md` | Path match | `.claude-plugin/**`, `.codex-plugin/**`, `.antigravity-plugin/**`, `skills/**`, `vendor.json`, `scripts/**` — Multi-harness plugin structure, manifest parity, and strict validation rules |
 | `.rules/hub/plugin-site-rulebook-hub/stacks/react-vite-plugin-site.md` | Path match | `site/**`, `sites/**`, `src/**`, `index.html`, `vite.config.*`, `.npmrc`, `package.json`, `**/deploy.config.json` — React + Vite + TypeScript plugin website structure, @ryanhelms packages, local deploy config, pre-commit hooks, and version contract |
-| `.rules/hub/plugin-site-rulebook-hub/workflows/cloudflare-static-deploy.md` | Path match | `**/wrangler.jsonc`, `**/deploy.config.json`, `.github/workflows/**` — Self-contained local Cloudflare Workers Static Assets deployment and pre-deploy config validation |
 | `.rules/hub/plugin-site-rulebook-hub/workflows/marketplace-vendoring.md` | Topic match | How plugins vendor into ryanhelms/marketplace via shared GitHub workflows |
 | `.rules/hub/plugin-site-rulebook-hub/workflows/okf-documentation.md` | Path match | `docs/**`, `**/docs/**`, `**/deploy.config.json` — OKF 0.2 authoring schema, read-only plugin mounts, and CI documentation verification |
 | `.rules/hub/plugin-site-rulebook-hub/workflows/release-and-versioning.md` | Topic match | How to bump plugin and website versions in lockstep and release cleanly |
+| `.rules/workflows/cloudflare-static-deploy.md` | Path match | `**/wrangler.jsonc`, `**/deploy.config.json`, `.github/workflows/**` — Build plugin sites without deployment credentials and release checked artifacts from main |
 <!-- rulebook:end -->

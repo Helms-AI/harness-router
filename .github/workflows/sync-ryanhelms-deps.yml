@@ -38,10 +38,10 @@ jobs:
       - name: Check for newer @helms-ai/* packages
         id: check
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || github.token }}
+          NODE_AUTH_TOKEN: ${{ github.token }}
         run: |
           node "site/scripts/sync-ryanhelms-deps.mjs" --dirs "$SYNC_DIRS" --scope "@helms-ai" --github-output "$GITHUB_OUTPUT" || {
-            echo "::error::Failed querying @helms-ai/* GitHub Packages. Provision PACKAGES_READ_TOKEN from Helms-AI/plugin-deploy-vault (run: npm run setup:github)."
+            echo "::error::Failed querying @helms-ai/* GitHub Packages. Grant package read access to the repository in GitHub Packages settings."
             exit 1
           }
 
@@ -50,7 +50,7 @@ jobs:
         if: steps.check.outputs.updated == 'true'
         continue-on-error: true
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN || github.token }}
+          NODE_AUTH_TOKEN: ${{ github.token }}
           TOUCHED_DIRS: ${{ steps.check.outputs.dirs }}
         run: |
           IFS=',' read -ra DIRS <<< "$TOUCHED_DIRS"
