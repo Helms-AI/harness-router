@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Verification & Benchmarks
-description: Release checks, Go race and acceptance tests, latency and RSS measurements, and website design and dependency checks.
+description: Plugin Forge lifecycle checks, release checks, Go race and acceptance tests, latency and RSS measurements, and website design and dependency checks.
 status: stable
 tags: [verification, benchmarks, performance, testing, website]
 generated:
@@ -11,6 +11,12 @@ stale_after: "2027-06-13T05:56:33Z"
 ---
 
 # Harness Router verification
+
+## Plugin Forge checks
+
+Plugin Forge 0.14.0 records the root Claude and Codex manifests, package metadata and selected repository files in `.forge/`. The pre-commit hook uses Node.js 24 to check staged versions and adoption metadata before the existing documentation checks. The read-only Forge workflow checks pull requests, runs weekly and supports manual runs. Review drift against the baseline before accepting changes.
+
+The Pi extension, native prompt hooks, Harness SPI behavior and binary distribution still need their own tests. Forge does not publish releases or deploy the site. Run the Go race tests, build both archives and verify them with the existing CI targets before release.
 
 ## 0.2.0 release
 
