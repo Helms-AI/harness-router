@@ -108,8 +108,8 @@ func (c *claudeConversation) Run(ctx context.Context, prompt string, h Hooks) (C
 			var b strings.Builder
 			for _, x := range list(v, "message", "content") {
 				part, _ := x.(map[string]any)
-				if str(part, "type") == "text" && b.Len() < maxFinal {
-					b.WriteString(str(part, "text"))
+				if str(part, "type") == "text" {
+					appendFinal(&b, str(part, "text"))
 				}
 			}
 			if b.Len() > 0 {
@@ -123,6 +123,9 @@ func (c *claudeConversation) Run(ctx context.Context, prompt string, h Hooks) (C
 				return Completion{}, err
 			}
 		case "result":
+			if str(v, "session_id") != c.id {
+				return Completion{}, errors.New("Claude did not confirm the native session ID")
+			}
 			if str(v, "subtype") != "success" || v["is_error"] == true {
 				return Completion{}, errors.New("Claude reported a failed native turn")
 			}

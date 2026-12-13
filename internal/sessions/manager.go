@@ -31,6 +31,8 @@ type sessionState struct {
 	dispatchUsed                            bool
 	openErr                                 error
 	Session
+	ProfileHash string `json:"profile_fingerprint,omitempty"`
+
 	Workspace  string `json:"workspace"`
 	NativeDir  string `json:"native_directory,omitempty"`
 	FirstSeq   uint64 `json:"first_seq,omitempty"`
@@ -424,7 +426,11 @@ func (m *Manager) unique(ws string, r Request) (string, string) {
 	if r.Key == "" {
 		return "", ""
 	}
-	return "intent_" + digest(ws, r.Key), m.fingerprint(r.Op, r.ID, r.Target, strings.Join(r.Targets, "\x00"), r.Prompt, r.Mode, fmt.Sprint(r.InstallIfMissing), fmt.Sprint(r.SignIn))
+	parts := []string{r.Op, r.ID, r.Target, strings.Join(r.Targets, "\x00"), r.Prompt, r.Mode, fmt.Sprint(r.InstallIfMissing), fmt.Sprint(r.SignIn)}
+	if r.ExpectedKind != "" || r.ExpectedModel != "" {
+		parts = append(parts, r.ExpectedKind, r.ExpectedModel)
+	}
+	return "intent_" + digest(ws, r.Key), m.fingerprint(parts...)
 }
 func controls(s *sessionState, token string) bool {
 	if s.controller == "" || time.Now().After(s.until) {

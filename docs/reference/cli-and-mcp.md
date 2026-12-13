@@ -6,13 +6,13 @@ status: stable
 tags: [reference, cli, mcp, configuration, api, environment]
 generated:
   by: plugin-forge/0.4.0
-  at: "2026-12-10T22:40:00Z"
-stale_after: "2027-06-10T00:00:00Z"
+  at: "2026-12-13T18:00:00Z"
+stale_after: "2027-06-13T00:00:00Z"
 ---
 
 # CLI, MCP Tools & Configuration Reference
 
-This reference documents the exact CLI subcommands (`cmd/harness-router/`), 44 stdio MCP tools (`internal/mcp/`), HTTP loopback routes (`internal/ingress/`, `internal/ui/`), state files, and environment variables shipped in Harness Router `v0.2.0`.
+This reference documents the exact CLI subcommands (`cmd/harness-router/`), 44 stdio MCP tools (`internal/mcp/`), HTTP loopback routes (`internal/ingress/`, `internal/ui/`), state files, and environment variables in this checkout.
 
 ## CLI Command Surface
 
@@ -29,7 +29,7 @@ This reference documents the exact CLI subcommands (`cmd/harness-router/`), 44 s
 | `harness-router logs` | Stream `~/.harness-router/daemon.log` to stdout. |
 | `harness-router doctor [--json]` | Verify setup receipt, adapter health, running daemon status, and SHA-256 wrapper pin parity. |
 | `harness-router service <install\|uninstall\|status> [--port-80] [--dry-run]` | Manage per-user LaunchAgent (macOS), systemd unit (Linux), or scheduled task (Windows). |
-| `harness-router version [--json]` | Print release version (`0.2.1`) or detailed `buildinfo` JSON. |
+| `harness-router version [--json]` | Print release version (`0.3.0`) or detailed `buildinfo` JSON. |
 
 ### Decision Setup, Evaluation & Image Workers
 
@@ -53,6 +53,19 @@ This reference documents the exact CLI subcommands (`cmd/harness-router/`), 44 s
 | `harness-router print-env <protocol>` | Print gateway base URL, auth, and context prefix variables for explicit `tier_first` clients. |
 | `harness-router native-turn [--harness NAME]` | Evaluate one version-1 native turn JSON object on stdin and print `provider`, `local`, or `block`. |
 | `harness-router install-skill [--dir PATH]` | Install a standalone portable skill bundle + pinned binary (default `~/.agents/skills/harness-router`). |
+
+### Harness SPI agent invocation
+
+| Command | Description |
+| --- | --- |
+| `harness-router spi-register [--force]` | Register this executable for `agent-invocation@0.1`. Check the JSON response for the descriptor path or a skipped registration. |
+| `harness-router spi-provider [--contract agent-invocation@0.1]` | Serve SPI 0.2 requests on standard input and emit one JSON response per line. |
+
+Successful setup attempts registration automatically. After upgrading an existing installation, register the new binary to refresh the executable path. The descriptor lives under `contracts/agent-invocation@0.1/providers/harness-router.json` in the SPI configuration directory. Set `HARNESS_SPI_HOME` to select that directory explicitly. When `HARNESS_ROUTER_HOME` is set without `HARNESS_SPI_HOME` or `XDG_CONFIG_HOME`, registration skips the global directory unless you pass `--force` or set `HARNESS_ROUTER_FORCE_SPI_REGISTER=1`.
+
+Use `spi.ping` to check connectivity and `list-targets` with `includeUnavailable` to inspect readiness. Neither operation runs a turn. For a read-only turn, send `invoke-turn` with `readOnly` set to `true`, a ready target ID and a prompt. Check both the response envelope and the result for success. Keep the returned `sessionId` and `target` together for a follow-up in the same workspace and mode. Use `list-sessions` to inspect workspace sessions.
+
+Send separate `invoke-turn` requests for distinct prompts. Use `fanout` for a single shared prompt and check each target’s result independently. The provider accepts up to eight distinct targets. It runs up to three at once unless you set `maxConcurrency`. The smaller of `timeoutMs` and the SPI deadline applies, with a five-minute ceiling. Each completed child keeps its own session ID. A requested model must match the target profile and the model the native harness reports. Use `claude`, `codex` and `gemini-neon` for the built-in Claude Code, Codex and Antigravity profiles. Restart an older router daemon after upgrading so it understands the new native session checks.
 
 ### Native Harnesses, Sessions, Fan-Out, Stats & Jobs
 

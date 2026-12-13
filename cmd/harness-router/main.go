@@ -31,7 +31,7 @@ import (
 
 var version = bundle.PackageVersion()
 
-const help = "harness-router harness <list|doctor|profiles|set-profile|reset-profile|install|login|ensure|operation|cancel> | session <start|list|get|send|attach|events|claim|release|approve|interrupt|stop|diff|retry> | fanout <run|watch|events|results|retry|synthesize|share> | stats [get|traces] | jobs [list|get|cancel|retry] | setup | init | enable-images [--model ming|flux3] | config <get|preview|apply|try|verify> | rules <get|schema|preview|apply|reset> | mcp | native-turn [--harness <name>] | start | stop | status | ui | logs | reload | doctor [--json] | detect [--all|--json] | service <install|uninstall|status> | attach <name|all> | detach <name> | run <name> -- [args...] | print-env <protocol> | test-route <prompt> | eval-router | install-skill | version"
+const help = "harness-router harness <list|doctor|profiles|set-profile|reset-profile|install|login|ensure|operation|cancel> | session <start|list|get|send|attach|events|claim|release|approve|interrupt|stop|diff|retry> | fanout <run|watch|events|results|retry|synthesize|share> | stats [get|traces] | jobs [list|get|cancel|retry] | spi-provider [--contract agent-invocation@0.1] | spi-register [--force] | setup | init | enable-images [--model ming|flux3] | config <get|preview|apply|try|verify> | rules <get|schema|preview|apply|reset> | mcp | native-turn [--harness <name>] | start | stop | status | ui | logs | reload | doctor [--json] | detect [--all|--json] | service <install|uninstall|status> | attach <name|all> | detach <name> | run <name> -- [args...] | print-env <protocol> | test-route <prompt> | eval-router | install-skill | version"
 
 func main() {
 	if _, ok := os.LookupEnv("GOMEMLIMIT"); !ok {
@@ -118,6 +118,12 @@ func run(args []string) error {
 	}
 	ctx := context.Background()
 	home := config.Home()
+	if args[0] == "spi-provider" {
+		return runSPIProviderCLI(ctx, home, args[1:], os.Stdin, os.Stdout)
+	}
+	if args[0] == "spi-register" {
+		return runSPIRegisterCLI(args[1:], os.Stdout)
+	}
 	if args[0] == "detect" && len(args) == 2 && (args[1] == "--all" || args[1] == "--json") {
 		return operationCLI(ctx, home, []string{"harness", "list", "--json"}, os.Stdin, os.Stdout)
 	}

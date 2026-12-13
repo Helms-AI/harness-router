@@ -14,6 +14,7 @@ import (
 	"github.com/ryanhelms/harness-router/internal/config"
 	"github.com/ryanhelms/harness-router/internal/egress"
 	"github.com/ryanhelms/harness-router/internal/router"
+	"github.com/ryanhelms/harness-router/internal/spi"
 )
 
 const subqModel = config.SubQDecisionModel
@@ -74,6 +75,13 @@ func setupDecision(ctx context.Context, home string, args []string, in io.Reader
 	}
 	state := activateSaved(ctx, home, store.Load().Revision())
 	fmt.Fprintf(out, "Configuration activation %s (saved revision %s).\n", state.Status, state.SavedRevision)
+	exe, registerErr := os.Executable()
+	if registerErr == nil {
+		_, registerErr = RegisterSPIProviders(exe, version, spi.RegisterOptions{})
+	}
+	if registerErr != nil {
+		fmt.Fprintf(out, "SPI registration failed (%v). Retry with harness-router spi-register.\n", registerErr)
+	}
 	return nil
 }
 

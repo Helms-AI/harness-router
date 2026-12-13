@@ -11,6 +11,16 @@ import (
 	"time"
 )
 
+func (r Request) checkTarget(kind, model string) error {
+	if r.ExpectedKind != "" && kind != r.ExpectedKind {
+		return fmt.Errorf("%w: selected profile does not match requested harness", ErrUnavailable)
+	}
+	if r.ExpectedModel != "" && model != r.ExpectedModel {
+		return fmt.Errorf("%w: selected profile does not match requested model", ErrUnavailable)
+	}
+	return nil
+}
+
 func (m *Manager) submit(ctx context.Context, cwd, ws string, r Request) (Response, error) {
 	var targetNames []string
 	isExisting := r.Op == "send" || r.Op == "retry"
@@ -124,6 +134,11 @@ func (m *Manager) submit(ctx context.Context, cwd, ws string, r Request) (Respon
 		if !controls(s, r.Controller) {
 			return Response{}, ErrControl
 		}
+		if s.conv != nil {
+			if err := r.checkTarget(s.driverKind, s.Model); err != nil {
+				return Response{}, err
+			}
+		}
 		if s.Status == "stopped" {
 			return Response{}, ErrConflict
 		}
@@ -227,7 +242,7 @@ func (m *Manager) submit(ctx context.Context, cwd, ws string, r Request) (Respon
 			m.openLocked(cwd, s, snap, r)
 		}
 		if r.Op != "start" {
-			m.runLocked(cwd, s, ts[i], r.Prompt)
+			m.runLocked(cwd, s, ts[i], r)
 		}
 	}
 	return m.view(ws, id)
@@ -250,7 +265,7 @@ func (m *Manager) openLocked(cwd string, s *sessionState, snap *snapshotGate, re
 	s.Status = "starting"
 	s.dispatchToken = identifier("dispatch")
 	spec := Spec{RouterHome: filepath.Dir(m.home), Workspace: cwd, Directory: cwd, Mode: s.Mode, NativeID: s.NativeID, SessionID: s.ID, DispatchToken: s.dispatchToken}
-	savedDir := s.NativeDir
+	savedDir, savedProfile := s.NativeDir, s.ProfileHash
 	name := s.Target
 	m.work.Add(1)
 	go func() {
@@ -290,6 +305,16 @@ func (m *Manager) openLocked(cwd string, s *sessionState, snap *snapshotGate, re
 			}
 		}
 		if err == nil {
+			err = request.checkTarget(spec.Target.Kind, spec.Target.Model)
+		}
+		// A mutable alias may now point to another driver or account. Compare
+		// before exposing the native ID or prompt to the resolved process.
+		_, profile := nativeProfile(spec.Target)
+		profileHash := m.fingerprint(spec.Target.Kind, profile)
+		if err == nil && spec.NativeID != "" && savedProfile != "" && savedProfile != profileHash {
+			err = fmt.Errorf("%w: native session profile changed", ErrUnavailable)
+		}
+		if err == nil {
 			err = m.authorize(ctx, cwd, name, request.Prompt)
 		}
 		if err == nil {
@@ -297,6 +322,9 @@ func (m *Manager) openLocked(cwd string, s *sessionState, snap *snapshotGate, re
 		}
 		if err == nil {
 			conv, err = m.opts.Driver.Open(ctx, spec)
+			if err == nil && (conv == nil || conv.ID() == "" || spec.NativeID != "" && conv.ID() != spec.NativeID) {
+				err = fmt.Errorf("%w: native session identity was not confirmed", ErrUnavailable)
+			}
 		}
 		m.mu.Lock()
 		if s.ready == ready {
@@ -311,6 +339,7 @@ func (m *Manager) openLocked(cwd string, s *sessionState, snap *snapshotGate, re
 		if err == nil {
 			s.conv = conv
 			s.driverKind = spec.Target.Kind
+			s.ProfileHash = profileHash
 			s.NativeID = conv.ID()
 			s.Model = spec.Target.Model
 			s.NativeDir = spec.Directory
@@ -363,7 +392,8 @@ func safeMessage(text string) string {
 	return strings.Join(strings.Fields(text), " ")
 }
 
-func (m *Manager) runLocked(cwd string, s *sessionState, t *turnState, prompt string) {
+func (m *Manager) runLocked(cwd string, s *sessionState, t *turnState, r Request) {
+	prompt := r.Prompt
 	ctx, cancel := context.WithCancel(m.base)
 	s.stopTurn = cancel
 	ready := s.ready
@@ -380,6 +410,12 @@ func (m *Manager) runLocked(cwd string, s *sessionState, t *turnState, prompt st
 		m.mu.Lock()
 		conv := s.conv
 		cause := s.openErr
+		// A send may have queued while start was still resolving the profile.
+		if conv != nil {
+			if mismatch := r.checkTarget(s.driverKind, s.Model); mismatch != nil {
+				conv, cause = nil, mismatch
+			}
+		}
 		if !m.closed && ctx.Err() == nil && conv != nil {
 			t.Status = "running"
 			s.Status = "busy"
@@ -432,6 +468,7 @@ func (m *Manager) runLocked(cwd string, s *sessionState, t *turnState, prompt st
 			t.Final = result.Final
 			if len(t.Final) > maxFinal {
 				t.Final = t.Final[:maxFinal]
+				t.Truncated = true
 			}
 			t.OutputAvailable = true
 			t.Model = result.Model
@@ -447,7 +484,7 @@ func (m *Manager) runLocked(cwd string, s *sessionState, t *turnState, prompt st
 			}
 		}
 		var drop Conversation
-		if err != nil && s.conv != nil {
+		if err != nil && conv != nil && s.conv != nil {
 			drop = s.conv
 			s.conv = nil
 			if s.Status == "ready" {
