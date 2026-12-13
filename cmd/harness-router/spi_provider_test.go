@@ -7,8 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
+	"github.com/ryanhelms/harness-router/internal/harnesses"
+	"github.com/ryanhelms/harness-router/internal/service"
 	"github.com/ryanhelms/harness-router/internal/spi"
 )
 
@@ -196,19 +199,31 @@ func TestRouterInvocationBackendReadOnlyAndAccessProfileCompat(t *testing.T) {
 	home := filepath.Join(dir, "router-home")
 	spiHome := filepath.Join(dir, "spi-empty")
 	t.Setenv("HARNESS_SPI_HOME", spiHome)
+	t.Setenv("HOME", dir)
+	t.Setenv("PATH", dir)
 
-	// Simulate real ~/.harness-router/harness-profiles.json with "access": "unrestricted"
-	profilesJSON := `{
-  "global": {
-    "claude": { "kind": "claude", "access": "unrestricted" },
-    "codex": { "kind": "codex", "access": "unrestricted" }
-  },
-  "workspaces": {}
-}`
+	// Explicit missing paths also exclude system-wide native installations.
+	type registryFixture struct {
+		Global map[string]harnesses.Profile `json:"global"`
+	}
+	profiles := registryFixture{Global: map[string]harnesses.Profile{
+		"claude":      {Kind: "claude", Access: "unrestricted"},
+		"codex":       {Kind: "codex", Access: "unrestricted"},
+		"gemini-neon": {Kind: "antigravity", Model: "fixture"},
+		"pi":          {Kind: "pi"}, "copilot": {Kind: "copilot"},
+	}}
+	for name, profile := range profiles.Global {
+		profile.Executable = filepath.Join(dir, "absent")
+		profiles.Global[name] = profile
+	}
+	data, err := json.Marshal(profiles)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.MkdirAll(home, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, "harness-profiles.json"), []byte(profilesJSON), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "harness-profiles.json"), data, 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -222,20 +237,50 @@ func TestRouterInvocationBackendReadOnlyAndAccessProfileCompat(t *testing.T) {
 		t.Fatal("expected targets to be listed")
 	}
 
-	// readOnly: true succeeds cleanly when setup is pending; readOnly: false returns error.
-	roTurn, err := backend.InvokeTurn(ctx, dir, spi.AgentInvocationInvokeTurnParams{Prompt: "TCK ping", ReadOnly: true})
-	if err != nil || !roTurn.OK || roTurn.Target == "" || roTurn.Output == "" {
-		t.Fatalf("expected readOnly invoke-turn dry-run success, got %+v err=%v", roTurn, err)
+	if listed.DefaultTarget != nil {
+		t.Fatal("unconfigured default")
 	}
-	if _, err := backend.InvokeTurn(ctx, dir, spi.AgentInvocationInvokeTurnParams{Prompt: "live turn", ReadOnly: false}); err == nil {
-		t.Fatal("expected non-readOnly invoke-turn to fail when router setup is pending")
+	for _, target := range listed.Targets {
+		if target.Status == "ready" {
+			t.Fatal(target)
+		}
 	}
+	for _, ro := range []bool{false, true} {
+		turn, err := backend.InvokeTurn(ctx, dir, spi.AgentInvocationInvokeTurnParams{Prompt: "orchard", ReadOnly: ro})
+		if err == nil || turn.OK {
+			t.Fatal("unconfigured turn succeeded")
+		}
+		fan, err := backend.Fanout(ctx, dir, spi.AgentInvocationFanoutParams{Targets: []string{"default"}, Prompt: "orchard", ReadOnly: ro})
+		if err == nil || fan.Succeeded != 0 {
+			t.Fatal("unconfigured fanout succeeded")
+		}
+	}
+	if err := os.WriteFile(filepath.Join(home, "harness-profiles.json"), []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := backend.ListTargets(ctx, dir, spi.AgentInvocationListTargetsParams{}); err == nil {
+		t.Fatal("ignored invalid registry")
+	}
+}
 
-	roFanout, err := backend.Fanout(ctx, dir, spi.AgentInvocationFanoutParams{Targets: []string{"default"}, Prompt: "TCK fanout", ReadOnly: true})
-	if err != nil || roFanout.Succeeded != 1 || roFanout.Failed != 0 || len(roFanout.Results) != 1 {
-		t.Fatalf("expected readOnly fanout dry-run success, got %+v err=%v", roFanout, err)
+func TestRejectAmbiguousSPIExecution(t *testing.T) {
+	p := InvocationProvider{Backend: &mockInvocationBackend{}}
+	for _, line := range []string{
+		`{"op":"fanout","params":{"targets":["codex"],"prompt":"x","prompts":["y"]}}`,
+		`{"op":"invoke-turn","params":{"prompt":"x","dryRun":true}}`,
+		`{"spi":"9.0","op":"invoke-turn","params":{"prompt":"x"}}`,
+	} {
+		if got := p.handleLine(context.Background(), []byte(line)); got.OK || got.Error == nil {
+			t.Fatalf("accepted incompatible request %s", line)
+		}
 	}
-	if _, err := backend.Fanout(ctx, dir, spi.AgentInvocationFanoutParams{Targets: []string{"default"}, Prompt: "live fanout", ReadOnly: false}); err == nil {
-		t.Fatal("expected non-readOnly fanout to fail when router setup is pending")
+}
+
+func TestInvocationDaemonReadiness(t *testing.T) {
+	if !invocationDaemonAvailable(service.Runtime{}, syscall.ECONNREFUSED) || !invocationDaemonAvailable(service.Runtime{Version: version}, nil) {
+		t.Fatal("cannot start or reuse daemon")
+	}
+	if invocationDaemonAvailable(service.Runtime{}, syscall.EACCES) || invocationDaemonAvailable(service.Runtime{Version: "old"}, nil) {
+		t.Fatal("incompatible daemon reported ready")
 	}
 }

@@ -19,6 +19,12 @@ import (
 type object = map[string]any
 type nativeDriver struct{}
 
+// Keep one extra byte so the manager can distinguish a clipped answer from
+// one exactly at the limit, even when the last native chunk crosses it.
+func appendFinal(dst *strings.Builder, text string) {
+	dst.WriteString(text[:min(len(text), maxFinal+1-dst.Len())])
+}
+
 // Native environments are selected by allowlist. Router secrets, API keys,
 // provider override URLs and tool-injection variables cannot cross this boundary.
 func nativeEnv(t Target) []string {
@@ -28,17 +34,18 @@ func nativeEnv(t Target) []string {
 			env = append(env, key+"="+v)
 		}
 	}
-	profileKey := map[string]string{"codex": "CODEX_HOME", "claude": "CLAUDE_CONFIG_DIR"}[t.Kind]
-	if profileKey != "" {
-		v := t.ProfileDir
-		if v == "" {
-			v = os.Getenv(profileKey)
-		}
-		if v != "" {
-			env = append(env, profileKey+"="+v)
-		}
+	if key, value := nativeProfile(t); key != "" && value != "" {
+		env = append(env, key+"="+value)
 	}
 	return env
+}
+
+func nativeProfile(t Target) (string, string) {
+	key := map[string]string{"codex": "CODEX_HOME", "claude": "CLAUDE_CONFIG_DIR"}[t.Kind]
+	if t.ProfileDir != "" || key == "" {
+		return key, t.ProfileDir
+	}
+	return key, os.Getenv(key)
 }
 
 type nativeProcess struct {

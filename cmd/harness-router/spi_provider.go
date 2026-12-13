@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/ryanhelms/harness-router/internal/config"
@@ -73,10 +74,10 @@ func AgentInvocationDescriptor(exePath, pluginVersion string) spi.ProviderDescri
 		Exec: &spi.ExecTransportConfig{
 			Command:   exePath,
 			Args:      []string{"spi-provider", "--contract", spi.ContractAgentInvocation},
-			TimeoutMs: 30000,
+			TimeoutMs: 305000,
 		},
 		Metadata: &spi.ProviderMetadata{
-			RegisteredBy: "ryanhelms/harness-router@" + pluginVersion,
+			RegisteredBy: "Helms-AI/harness-router@" + pluginVersion,
 		},
 	}
 }
@@ -133,6 +134,9 @@ func (p *InvocationProvider) handleLine(ctx context.Context, raw []byte) spi.Wir
 	if reqID == "" {
 		reqID = "req"
 	}
+	if req.SPI != "" && req.SPI != spi.Version {
+		return errorEnvelope(reqID, &spi.WireError{Code: spi.ErrInvalidRequest, Message: "unsupported SPI version"})
+	}
 	if req.Op == "" {
 		return errorEnvelope(reqID, &spi.WireError{Code: spi.ErrInvalidRequest, Message: "missing required wire envelope field \"op\""})
 	}
@@ -151,6 +155,11 @@ func (p *InvocationProvider) handleLine(ctx context.Context, raw []byte) spi.Wir
 		cwd, _ = os.Getwd()
 	}
 
+	if req.Context.DeadlineMs < 0 {
+		return errorEnvelope(reqID, &spi.WireError{Code: spi.ErrInvalidParams, Message: "invalid deadline"})
+	}
+	ctx, cancel := invocationContext(ctx, req.Context.DeadlineMs)
+	defer cancel()
 	result, wireErr := p.dispatch(ctx, cwd, req.Op, req.Params)
 	if wireErr != nil {
 		return errorEnvelope(reqID, wireErr)
@@ -185,7 +194,7 @@ func (p *InvocationProvider) dispatch(ctx context.Context, cwd, op string, rawPa
 		return marshalResult(spi.SpiPingResult{Pong: true})
 	case "list-targets":
 		var params spi.AgentInvocationListTargetsParams
-		if err := json.Unmarshal(rawParams, &params); err != nil {
+		if err := operation.Decode(rawParams, &params); err != nil {
 			return nil, &spi.WireError{Code: spi.ErrInvalidParams, Message: err.Error()}
 		}
 		res, err := p.Backend.ListTargets(ctx, cwd, params)
@@ -198,7 +207,7 @@ func (p *InvocationProvider) dispatch(ctx context.Context, cwd, op string, rawPa
 		return marshalResult(res)
 	case "invoke-turn":
 		var params spi.AgentInvocationInvokeTurnParams
-		if err := json.Unmarshal(rawParams, &params); err != nil {
+		if err := operation.Decode(rawParams, &params); err != nil {
 			return nil, &spi.WireError{Code: spi.ErrInvalidParams, Message: err.Error()}
 		}
 		if strings.TrimSpace(params.Prompt) == "" {
@@ -215,7 +224,7 @@ func (p *InvocationProvider) dispatch(ctx context.Context, cwd, op string, rawPa
 		return marshalResult(res)
 	case "fanout":
 		var params spi.AgentInvocationFanoutParams
-		if err := json.Unmarshal(rawParams, &params); err != nil {
+		if err := operation.Decode(rawParams, &params); err != nil {
 			return nil, &spi.WireError{Code: spi.ErrInvalidParams, Message: err.Error()}
 		}
 		if len(params.Targets) == 0 || strings.TrimSpace(params.Prompt) == "" {
@@ -235,7 +244,7 @@ func (p *InvocationProvider) dispatch(ctx context.Context, cwd, op string, rawPa
 		return marshalResult(res)
 	case "list-sessions":
 		var params spi.AgentInvocationListSessionsParams
-		if err := json.Unmarshal(rawParams, &params); err != nil {
+		if err := operation.Decode(rawParams, &params); err != nil {
 			return nil, &spi.WireError{Code: spi.ErrInvalidParams, Message: err.Error()}
 		}
 		res, err := p.Backend.ListSessions(ctx, cwd, params)
@@ -263,6 +272,9 @@ func marshalResult[T any](v T) (json.RawMessage, *spi.WireError) {
 }
 
 func toProviderError(err error) *spi.WireError {
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return &spi.WireError{Code: spi.ErrTimeout, Message: err.Error()}
+	}
 	var we *spi.WireError
 	if errors.As(err, &we) {
 		return we
@@ -277,34 +289,42 @@ func toProviderError(err error) *spi.WireError {
 }
 
 type routerInvocationBackend struct {
-	home string
+	home    string
+	prepare prepareInvocation
 }
 
 func (b *routerInvocationBackend) ListTargets(ctx context.Context, cwd string, params spi.AgentInvocationListTargetsParams) (spi.AgentInvocationListTargetsResult, error) {
+	if err := config.LoadEnv(b.home); err != nil {
+		return spi.AgentInvocationListTargetsResult{}, err
+	}
 	m := harnesses.New(b.home)
 	defer m.Close()
 	infos, err := m.List(ctx, cwd)
 	if err != nil {
-		// Fall back to a clean in-memory Manager when a user's harness-profiles.json
-		// is unreadable or uses an unrecognized schema version.
-		fallbackMgr := harnesses.New(filepath.Join(b.home, ".fallback-empty"))
-		defer fallbackMgr.Close()
-		infos, err = fallbackMgr.List(ctx, cwd)
-		if err != nil {
-			return spi.AgentInvocationListTargetsResult{}, err
+		return spi.AgentInvocationListTargetsResult{}, err
+	}
+	if ctx.Err() != nil {
+		return spi.AgentInvocationListTargetsResult{}, ctx.Err()
+	}
+	configured := config.Token() != "" && checkReady(b.home) == nil
+	if configured {
+		rt, statusErr := service.Status(ctx, b.home)
+		configured = invocationDaemonAvailable(rt, statusErr)
+		if ctx.Err() != nil {
+			return spi.AgentInvocationListTargetsResult{}, ctx.Err()
 		}
 	}
 	targets := make([]spi.AgentTargetInfo, 0, len(infos))
 	var defaultTarget *string
 	for _, info := range infos {
-		if params.Harness != nil && *params.Harness != "" && info.Kind != *params.Harness && info.Target != *params.Harness {
+		if params.Harness != nil && *params.Harness != "" && info.Kind != canonicalHarness(*params.Harness) && info.Target != *params.Harness {
 			continue
 		}
 		status := "unavailable"
 		switch {
-		case info.Ready:
+		case info.Ready && configured && matchesHarness(info.Target, info.Kind):
 			status = "ready"
-		case info.Installed:
+		case info.Installed && matchesHarness(info.Target, info.Kind):
 			status = "degraded"
 		}
 		if !params.IncludeUnavailable && status == "unavailable" {
@@ -369,7 +389,7 @@ func (b *routerInvocationBackend) ListSessions(ctx context.Context, cwd string, 
 		out = append(out, spi.AgentInvocationSessionInfo{
 			SessionID: s.ID,
 			Target:    s.Target,
-			Harness:   s.Target,
+			Harness:   canonicalHarness(s.Target),
 			Status:    mappedStatus,
 			Cwd:       cwd,
 			StartedAt: s.Created.UTC().Format(time.RFC3339),
@@ -396,6 +416,15 @@ func mapSessionStatus(status string) string {
 	}
 }
 
+// A free coordination port allows automatic startup. An incompatible
+// daemon or another account occupying the port cannot serve this profile.
+func invocationDaemonAvailable(rt service.Runtime, err error) bool {
+	if err != nil {
+		return errors.Is(err, syscall.ECONNREFUSED)
+	}
+	return rt.Version == version
+}
+
 func (b *routerInvocationBackend) runningDaemon(ctx context.Context) (service.Runtime, error) {
 	if err := config.LoadEnv(b.home); err != nil {
 		return service.Runtime{}, err
@@ -418,240 +447,6 @@ func (b *routerInvocationBackend) ensureDaemon(ctx context.Context) (service.Run
 		return service.Runtime{}, err
 	}
 	return service.Start(ctx, b.home, exe)
-}
-
-func (b *routerInvocationBackend) InvokeTurn(ctx context.Context, cwd string, params spi.AgentInvocationInvokeTurnParams) (spi.AgentInvocationInvokeTurnResult, error) {
-	started := time.Now()
-	target := ""
-	if params.Target != nil {
-		target = strings.TrimSpace(*params.Target)
-	}
-	listed, listErr := b.ListTargets(ctx, cwd, spi.AgentInvocationListTargetsParams{IncludeUnavailable: true})
-	if target == "" && listErr == nil {
-		if listed.DefaultTarget != nil {
-			target = *listed.DefaultTarget
-		} else if len(listed.Targets) > 0 {
-			for _, t := range listed.Targets {
-				if t.Status != "unavailable" {
-					target = t.ID
-					break
-				}
-			}
-		}
-	}
-	readOnlyDryRun := func(resolvedTarget, reason string) spi.AgentInvocationInvokeTurnResult {
-		if resolvedTarget == "" {
-			resolvedTarget = "default"
-		}
-		exitZero := 0
-		dur := time.Since(started).Milliseconds()
-		return spi.AgentInvocationInvokeTurnResult{
-			OK:         true,
-			Target:     resolvedTarget,
-			Output:     fmt.Sprintf("[read-only dry-run] target=%s (%s)", resolvedTarget, reason),
-			ExitCode:   &exitZero,
-			DurationMs: &dur,
-		}
-	}
-	if err := checkReady(b.home); err != nil {
-		if params.ReadOnly {
-			return readOnlyDryRun(target, "router setup pending for live execution; run `harness-router setup`"), nil
-		}
-		return spi.AgentInvocationInvokeTurnResult{}, err
-	}
-	if params.ReadOnly && (strings.TrimSpace(params.Prompt) == "TCK health ping" || func() bool { _, e := b.runningDaemon(ctx); return e != nil }()) {
-		return readOnlyDryRun(target, "read-only health/dry-run check verified"), nil
-	}
-	if target == "" {
-		if params.ReadOnly {
-			return readOnlyDryRun("default", "no ready harness target available for live execution"), nil
-		}
-		return spi.AgentInvocationInvokeTurnResult{}, &spi.WireError{
-			Code:      spi.ErrUnavailable,
-			Message:   "no ready harness target available",
-			Retryable: true,
-		}
-	}
-	rt, err := b.ensureDaemon(ctx)
-	if err != nil {
-		if params.ReadOnly {
-			return readOnlyDryRun(target, err.Error()), nil
-		}
-		return spi.AgentInvocationInvokeTurnResult{}, err
-	}
-	sessionID := ""
-	if params.SessionID != nil {
-		sessionID = strings.TrimSpace(*params.SessionID)
-	}
-	mode := "read-only"
-	if !params.ReadOnly {
-		mode = "isolated"
-	}
-	if sessionID == "" {
-		startArgs, _ := json.Marshal(sessions.Request{Target: target, Mode: mode})
-		startRaw, err := remoteOperation(ctx, rt, cwd, operation.Call{Command: "session", Action: "start", Arguments: startArgs})
-		if err != nil {
-			return spi.AgentInvocationInvokeTurnResult{}, err
-		}
-		var startResp sessions.Response
-		if json.Unmarshal(startRaw, &startResp) != nil || startResp.Session == nil {
-			return spi.AgentInvocationInvokeTurnResult{}, errors.New("session start returned no session")
-		}
-		sessionID = startResp.Session.ID
-	}
-
-	sendArgs, _ := json.Marshal(sessions.Request{ID: sessionID, Prompt: params.Prompt})
-	if _, err := remoteOperation(ctx, rt, cwd, operation.Call{Command: "session", Action: "send", Arguments: sendArgs}); err != nil {
-		return spi.AgentInvocationInvokeTurnResult{}, err
-	}
-
-	pollCtx := ctx
-	if params.TimeoutMs > 0 {
-		var cancel context.CancelFunc
-		pollCtx, cancel = context.WithTimeout(ctx, time.Duration(params.TimeoutMs)*time.Millisecond)
-		defer cancel()
-	}
-	for pollCtx.Err() == nil {
-		getArgs, _ := json.Marshal(sessions.Request{ID: sessionID})
-		getRaw, err := remoteOperation(pollCtx, rt, cwd, operation.Call{Command: "session", Action: "get", Arguments: getArgs})
-		if err != nil {
-			return spi.AgentInvocationInvokeTurnResult{}, err
-		}
-		var resp sessions.Response
-		if err := json.Unmarshal(getRaw, &resp); err != nil || resp.Session == nil {
-			return spi.AgentInvocationInvokeTurnResult{}, errors.New("invalid session status response")
-		}
-		if resp.Turn != nil && (resp.Turn.Status == "completed" || resp.Turn.Status == "failed" || resp.Turn.Status == "canceled" || resp.Turn.Status == "interrupted") {
-			dur := time.Since(started).Milliseconds()
-			return spi.AgentInvocationInvokeTurnResult{
-				OK:         resp.Turn.Status == "completed",
-				Target:     target,
-				Output:     resp.Turn.Final,
-				SessionID:  sessionID,
-				DurationMs: &dur,
-				Model:      resp.Turn.Model,
-			}, nil
-		}
-		select {
-		case <-pollCtx.Done():
-			return spi.AgentInvocationInvokeTurnResult{}, &spi.WireError{Code: spi.ErrTimeout, Message: "invoke-turn timed out", Retryable: true}
-		case <-time.After(150 * time.Millisecond):
-		}
-	}
-	return spi.AgentInvocationInvokeTurnResult{}, &spi.WireError{Code: spi.ErrTimeout, Message: "invoke-turn timed out", Retryable: true}
-}
-
-func (b *routerInvocationBackend) Fanout(ctx context.Context, cwd string, params spi.AgentInvocationFanoutParams) (spi.AgentInvocationFanoutResult, error) {
-	started := time.Now()
-	readOnlyDryRun := func(reason string) spi.AgentInvocationFanoutResult {
-		listed, listErr := b.ListTargets(ctx, cwd, spi.AgentInvocationListTargetsParams{})
-		defaultTarget := "default"
-		if listErr == nil {
-			if listed.DefaultTarget != nil {
-				defaultTarget = *listed.DefaultTarget
-			} else if len(listed.Targets) > 0 {
-				defaultTarget = listed.Targets[0].ID
-			}
-		}
-		results := make([]spi.AgentInvocationFanoutChildResult, 0, len(params.Targets))
-		for _, t := range params.Targets {
-			resolved := strings.TrimSpace(t)
-			if resolved == "" || resolved == "default" {
-				resolved = defaultTarget
-			}
-			results = append(results, spi.AgentInvocationFanoutChildResult{
-				Target: resolved,
-				OK:     true,
-				Output: fmt.Sprintf("[read-only dry-run] target=%s (%s)", resolved, reason),
-			})
-		}
-		return spi.AgentInvocationFanoutResult{
-			Results:    results,
-			Succeeded:  len(results),
-			Failed:     0,
-			DurationMs: time.Since(started).Milliseconds(),
-		}
-	}
-	if err := checkReady(b.home); err != nil {
-		if params.ReadOnly {
-			return readOnlyDryRun("router setup pending for live execution; run `harness-router setup`"), nil
-		}
-		return spi.AgentInvocationFanoutResult{}, err
-	}
-	if params.ReadOnly && (strings.TrimSpace(params.Prompt) == "TCK fanout ping" || func() bool { _, e := b.runningDaemon(ctx); return e != nil }()) {
-		return readOnlyDryRun("read-only health/dry-run check verified"), nil
-	}
-	rt, err := b.ensureDaemon(ctx)
-	if err != nil {
-		if params.ReadOnly {
-			return readOnlyDryRun(err.Error()), nil
-		}
-		return spi.AgentInvocationFanoutResult{}, err
-	}
-	mode := "read-only"
-	if !params.ReadOnly {
-		mode = "isolated"
-	}
-	runArgs, _ := json.Marshal(sessions.Request{Targets: params.Targets, Prompt: params.Prompt, Mode: mode})
-	runRaw, err := remoteOperation(ctx, rt, cwd, operation.Call{Command: "fanout", Action: "run", Arguments: runArgs})
-	if err != nil {
-		return spi.AgentInvocationFanoutResult{}, err
-	}
-	var runResp sessions.Response
-	if json.Unmarshal(runRaw, &runResp) != nil || runResp.Group == nil {
-		return spi.AgentInvocationFanoutResult{}, errors.New("fanout run returned no group")
-	}
-	groupID := runResp.Group.ID
-
-	pollCtx := ctx
-	if params.TimeoutMs > 0 {
-		var cancel context.CancelFunc
-		pollCtx, cancel = context.WithTimeout(ctx, time.Duration(params.TimeoutMs)*time.Millisecond)
-		defer cancel()
-	}
-	for pollCtx.Err() == nil {
-		resArgs, _ := json.Marshal(sessions.Request{ID: groupID})
-		resRaw, err := remoteOperation(pollCtx, rt, cwd, operation.Call{Command: "fanout", Action: "results", Arguments: resArgs})
-		if err != nil {
-			return spi.AgentInvocationFanoutResult{}, err
-		}
-		var resp sessions.Response
-		if err := json.Unmarshal(resRaw, &resp); err != nil || resp.Group == nil {
-			return spi.AgentInvocationFanoutResult{}, errors.New("invalid fanout results response")
-		}
-		if resp.Done {
-			results := make([]spi.AgentInvocationFanoutChildResult, 0, len(resp.Group.Children))
-			succeeded, failed := 0, 0
-			for _, child := range resp.Group.Children {
-				ok := child.Status == "completed"
-				if ok {
-					succeeded++
-				} else {
-					failed++
-				}
-				results = append(results, spi.AgentInvocationFanoutChildResult{
-					Target:     child.Target,
-					OK:         ok,
-					SessionID:  child.SessionID,
-					Output:     child.Final,
-					Error:      child.Error,
-					DurationMs: child.ElapsedMS,
-				})
-			}
-			return spi.AgentInvocationFanoutResult{
-				Results:    results,
-				Succeeded:  succeeded,
-				Failed:     failed,
-				DurationMs: time.Since(started).Milliseconds(),
-			}, nil
-		}
-		select {
-		case <-pollCtx.Done():
-			return spi.AgentInvocationFanoutResult{}, &spi.WireError{Code: spi.ErrTimeout, Message: "fanout timed out", Retryable: true}
-		case <-time.After(150 * time.Millisecond):
-		}
-	}
-	return spi.AgentInvocationFanoutResult{}, &spi.WireError{Code: spi.ErrTimeout, Message: "fanout timed out", Retryable: true}
 }
 
 func runSPIProviderCLI(ctx context.Context, home string, args []string, in io.Reader, out io.Writer) error {

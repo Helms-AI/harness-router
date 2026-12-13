@@ -47,9 +47,13 @@ func openAntigravity(parent context.Context, spec Spec) (Conversation, error) {
 	if err != nil {
 		return fail(err)
 	}
-	c.id = spec.NativeID
-	if c.id == "" {
-		c.id = str(state, "sessionId")
+	// ACP load may omit the ID. An explicit response must match the requested session.
+	c.id = str(state, "sessionId")
+	if spec.NativeID != "" {
+		if _, present := state["sessionId"]; present && c.id != spec.NativeID {
+			return fail(fmt.Errorf("%w: Antigravity resumed a different session", ErrUnavailable))
+		}
+		c.id = spec.NativeID
 	}
 	if c.id == "" {
 		return fail(errors.New("Antigravity did not confirm a session ID"))
@@ -114,7 +118,7 @@ func (c *antigravityConversation) configure(ctx context.Context, state object, w
 		if err := c.selectOption(ctx, option); err != nil {
 			return err
 		}
-		c.model = wanted
+		c.model = option.Value
 		return nil
 	}
 	// Some Antigravity versions expose the model and effort as separate ACP pickers.
@@ -180,9 +184,7 @@ func (c *antigravityConversation) Run(ctx context.Context, prompt string, h Hook
 				if str(u, "content", "type") == "text" {
 					txt := str(u, "content", "text")
 					h.Emit("delta", txt)
-					if final.Len()+len(txt) <= maxFinal {
-						final.WriteString(txt)
-					}
+					appendFinal(&final, txt)
 				}
 			case "tool_call", "tool_call_update":
 				h.Emit("tool", safeMessage(str(u, "title")+" "+str(u, "status")))

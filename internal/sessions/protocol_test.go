@@ -72,6 +72,9 @@ func serveWireFixture(kind string) int {
 				}
 				if method == "thread/resume" {
 					id = str(params, "threadId")
+					if id == "mismatch" {
+						id = "other"
+					}
 				}
 				reply(object{"thread": object{"id": id}, "model": "codex-model"})
 			case "turn/start":
@@ -95,6 +98,10 @@ func serveWireFixture(kind string) int {
 				if str(v, "session_id") != id {
 					return 7
 				}
+				if id == "mismatch" {
+					write(object{"type": "result", "subtype": "success", "result": "unattributed"})
+					continue
+				}
 				write(object{"type": "system", "subtype": "init", "session_id": id, "model": "claude-model"})
 				write(object{"type": "control_request", "request_id": "permission", "request": object{"subtype": "can_use_tool", "tool_name": "Read", "input": object{"file_path": "README.md"}}})
 				res := read()
@@ -117,6 +124,9 @@ func serveWireFixture(kind string) int {
 					out["sessionId"] = id
 				} else {
 					id = str(params, "sessionId")
+					if id == "mismatch" {
+						out["sessionId"] = "other"
+					}
 				}
 				reply(out)
 			case "session/set_config_option":
@@ -155,7 +165,7 @@ func TestNativeWireDrivers(t *testing.T) {
 				opener = openClaude
 			case "antigravity":
 				opener = openAntigravity
-				spec.Target.Model = "gemini-4-neon-medium"
+				spec.Target.Model = "neon-medium" // display alias, not the selected model ID
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			defer cancel()
@@ -174,7 +184,8 @@ func TestNativeWireDrivers(t *testing.T) {
 					delta.WriteString(v)
 				}
 			}, Approve: func(context.Context, string) bool { asks++; return true }})
-			if err != nil || result.Final != "hello" || delta.String() != "hello" || result.Model == "" {
+			wantModel := map[string]string{"codex": "codex-model", "claude": "claude-model", "antigravity": "gemini-4-neon-medium"}[kind]
+			if err != nil || result.Final != "hello" || delta.String() != "hello" || result.Model != wantModel {
 				t.Fatal(result, delta.String(), err)
 			}
 			if kind != "codex" && asks != 1 {
@@ -195,6 +206,21 @@ func TestNativeWireDrivers(t *testing.T) {
 			defer resumed.Close()
 			if resumed.ID() != spec.NativeID {
 				t.Fatal("resume lost native ID")
+			}
+			hooks := Hooks{Emit: func(string, string) {}, Approve: func(context.Context, string) bool { return true }}
+			next, err := resumed.Run(ctx, "second", hooks)
+			if err != nil || next.Model != wantModel || next.Final != "hello" {
+				t.Fatal(next, err)
+			}
+			resumed.Close()
+			spec.NativeID = "mismatch"
+			wrong, err := opener(ctx, spec)
+			if err == nil {
+				defer wrong.Close()
+				_, err = wrong.Run(ctx, "unexpected", hooks)
+			}
+			if err == nil || !strings.Contains(err.Error(), "session") && !strings.Contains(err.Error(), "thread identity") {
+				t.Fatalf("unconfirmed resume returned %v", err)
 			}
 		})
 	}
