@@ -11,7 +11,7 @@ import { StrictMode, useLayoutEffect, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { ProductIdentity } from './organisms/ProductIdentity';
-import { CommandGuide } from '@helms-ai/ui';
+import { CommandGuide, QuotedRequests } from '@helms-ai/ui';
 import { lookupExample, siteWithExamples } from './commandExamples';
 
 function Site(): ReactElement {
@@ -44,6 +44,8 @@ function Site(): ReactElement {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Site />
+    <QuotedRequests.Provider value={true}>
+      <Site />
+    </QuotedRequests.Provider>
   </StrictMode>,
 );
