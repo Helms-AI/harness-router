@@ -41,7 +41,7 @@ When upgrading a provider-first configuration that used Qwen chat or SubQ Savant
 
 On Windows, resolve the executable with `$router = & .\scripts\ensure-binary.ps1` and invoke it with `& $router`. State lives under `~/.harness-router`; `HARNESS_ROUTER_HOME` selects a different state directory.
 
-Install the Claude Code or Codex marketplace plugin as `harness-router@ryanhelms`, load this directory with `claude --plugin-dir`, or install it as a local Pi package with `pi install /absolute/path/to/harness-router`. Agents supporting the Agent Skills format can use `skills/harness-router/SKILL.md` or run `install-skill`.
+Install the Claude Code or Codex marketplace plugin as `harness-router@helms-ai`, load this directory with `claude --plugin-dir`, or install it as a local Pi package with `pi install /absolute/path/to/harness-router`. Agents supporting the Agent Skills format can use `skills/harness-router/SKILL.md` or run `install-skill`.
 
 Read the [setup skill](skills/harness-router/SKILL.md) for calibration and attachment. Build a bundled or thin release using the [vendoring guide](references/vendoring.md). For performance measurements, use `python3 scripts/measure-process.py /absolute/path/to/harness-router` on a macOS or Linux host. On Linux, add `--cold-executable` to evict the executable pages before each start and verify their initial residency with `mincore`.
 
