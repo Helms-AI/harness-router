@@ -15,14 +15,14 @@
       "label": "Claude Code",
       "harnessPrompt": "Add Helms-AI/marketplace to Claude Code.\nInstall Harness Router from that marketplace.",
       "command": "/plugin marketplace add Helms-AI/marketplace && /plugin install harness-router@ryanhelms",
-      "note": "Installs UserPromptSubmit/Stop hooks, 44-tool stdio MCP server, and harness-router skill; run ./scripts/ensure-binary.sh once to verify and cache the native binary."
+      "note": "This adds the Harness Router skill, the UserPromptSubmit and Stop hooks, and 44 MCP tools. Once it’s installed, ask Claude Code, “Verify the native Harness Router binary and cache it for this checkout.”"
     },
     {
       "id": "codex",
       "label": "OpenAI Codex",
       "harnessPrompt": "Add Helms-AI/marketplace to Codex.\nInstall Harness Router from it.",
       "command": "codex plugin marketplace add Helms-AI/marketplace && codex plugin add harness-router@ryanhelms",
-      "note": "Installs Codex hooks, 44-tool stdio MCP server, and skill; review and trust the hook in /hooks and bootstrap via ./scripts/ensure-binary.sh."
+      "note": "This adds the skill, Codex hooks and 44 MCP tools. Review the hook in Codex and approve it only if you trust it. Then ask, “Verify the native Harness Router binary and cache it for this checkout.”"
     },
     {
       "id": "pi",
