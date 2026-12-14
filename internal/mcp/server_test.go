@@ -6,43 +6,43 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/Helms-AI/harness-router/internal/operation"
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/ops"
 )
 
-// Re-exec this test binary as a minimal CLI. It sees the actual argv,
-// working directory and stdin from the stdio adapter on every platform.
-func TestMain(m *testing.M) {
-	if os.Getenv("HARNESS_MCP_TEST_HELPER") == "1" && len(os.Args) == 3 && (os.Args[1] == "rules" || os.Args[1] == "config" || operation.Known(os.Args[1], os.Args[2])) {
-		raw, _ := io.ReadAll(os.Stdin)
+func stubExecutor() ops.Executor {
+	return ops.ExecutorFunc(func(ctx context.Context, req ops.Request, out io.Writer) error {
 		var fields struct{ Prompt string }
-		_ = json.Unmarshal(raw, &fields)
-		cwd, _ := os.Getwd()
+		_ = json.Unmarshal(req.Arguments, &fields)
 		switch {
 		case strings.HasPrefix(fields.Prompt, "hold-"):
-			_ = os.WriteFile(filepath.Join(cwd, fields.Prompt), nil, 0600)
-			time.Sleep(20 * time.Second)
+			_ = os.WriteFile(filepath.Join(req.Cwd, fields.Prompt), nil, 0600)
+			<-ctx.Done()
+			return ctx.Err()
 		case fields.Prompt == "bad stdout":
-			fmt.Fprint(os.Stdout, "private raw output")
-			fmt.Fprint(os.Stderr, "private exception")
-			os.Exit(1)
+			_, _ = io.WriteString(out, "private raw output")
+			return errors.New("private exception")
 		case fields.Prompt == "conflict":
-			fmt.Fprint(os.Stdout, `{"error":{"code":"conflict","message":"Refresh the revision."}}`)
-			fmt.Fprint(os.Stderr, "private exception")
-			os.Exit(1)
+			_, _ = io.WriteString(out, `{"error":{"code":"conflict","message":"Refresh the revision."}}`)
+			return errors.New("private exception")
 		case fields.Prompt == "large":
-			_, _ = io.CopyN(os.Stdout, strings.NewReader(strings.Repeat("x", maxReply+1024)), maxReply+1024)
-			os.Exit(1)
+			_, _ = io.CopyN(out, strings.NewReader(strings.Repeat("x", maxReply+1024)), maxReply+1024)
+			return errors.New("too large")
 		}
-		_ = json.NewEncoder(os.Stdout).Encode(object{"argv": os.Args[1:], "cwd": cwd, "args": json.RawMessage(raw)})
-		os.Exit(0)
-	}
-	os.Exit(m.Run())
+		return json.NewEncoder(out).Encode(object{
+			"argv": []string{req.Group, req.Verb},
+			"cwd":  req.Cwd,
+			"args": json.RawMessage(req.Arguments),
+		})
+	})
 }
 
 type client struct {
@@ -54,12 +54,11 @@ type client struct {
 
 func fixture(t *testing.T) *client {
 	t.Helper()
-	t.Setenv("HARNESS_MCP_TEST_HELPER", "1")
-	t.Setenv("GORACE", "atexit_sleep_ms=0")
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
+	return fixtureWithExecutor(t, stubExecutor())
+}
+
+func fixtureWithExecutor(t *testing.T, exec ops.Executor) *client {
+	t.Helper()
 	cwd, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +67,7 @@ func fixture(t *testing.T) *client {
 	out, wr := io.Pipe()
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { err := Serve(ctx, rd, wr, exe, cwd); wr.Close(); done <- err }()
+	go func() { err := ServeWithExecutor(ctx, rd, wr, cwd, exec); wr.Close(); done <- err }()
 	t.Cleanup(func() {
 		cancel()
 		w.Close()
@@ -118,7 +117,7 @@ func (c *client) call(id any, name string, args any) object {
 	return res["result"].(object)
 }
 
-func TestLegacySchemasAndFixedCLIInvocations(t *testing.T) {
+func TestLegacySchemasAndFixedInProcessInvocations(t *testing.T) {
 	c := fixture(t)
 	c.legacy()
 	c.send(2, "tools/list", object{})
@@ -182,15 +181,15 @@ func TestLegacySchemasAndFixedCLIInvocations(t *testing.T) {
 		if res["isError"] != false {
 			t.Fatal(res)
 		}
-		cli := res["structuredContent"].(object)
-		argv := cli["argv"].([]any)
-		if len(argv) != 2 || argv[0] != tt.group || argv[1] != tt.verb || cli["cwd"] != c.cwd {
-			t.Fatal(cli)
+		dispatched := res["structuredContent"].(object)
+		argv := dispatched["argv"].([]any)
+		if len(argv) != 2 || argv[0] != tt.group || argv[1] != tt.verb || dispatched["cwd"] != c.cwd {
+			t.Fatal(dispatched)
 		}
 		want, _ := json.Marshal(tt.args)
-		got, _ := json.Marshal(cli["args"])
+		got, _ := json.Marshal(dispatched["args"])
 		if !bytes.Equal(got, want) {
-			t.Fatalf("stdin %s != %s", got, want)
+			t.Fatalf("args %s != %s", got, want)
 		}
 	}
 }
@@ -214,7 +213,7 @@ func TestModernDiscoveryAndUnsupportedVersion(t *testing.T) {
 	}
 }
 
-func TestUnknownFieldsAndCLIErrorRedaction(t *testing.T) {
+func TestUnknownFieldsAndErrorRedaction(t *testing.T) {
 	c := fixture(t)
 	c.legacy()
 	for _, tt := range []struct {
@@ -242,7 +241,7 @@ func TestUnknownFieldsAndCLIErrorRedaction(t *testing.T) {
 			t.Fatal(string(encoded))
 		}
 		if p == "conflict" && !strings.Contains(string(encoded), "Refresh the revision") {
-			t.Fatal("lost structured CLI errors")
+			t.Fatal("lost structured operation errors")
 		}
 	}
 	c.send("?", "tools/call", object{"name": "sh", "arguments": object{}})
@@ -251,7 +250,7 @@ func TestUnknownFieldsAndCLIErrorRedaction(t *testing.T) {
 	}
 }
 
-func TestCancelConcurrentSubprocessesAndRejectReplacedCWD(t *testing.T) {
+func TestCancelConcurrentCallsAndRejectReplacedCWD(t *testing.T) {
 	c := fixture(t)
 	c.legacy()
 	for i := 0; i < maxCalls; i++ {
@@ -266,14 +265,14 @@ func TestCancelConcurrentSubprocessesAndRejectReplacedCWD(t *testing.T) {
 				break
 			}
 			if time.Now().After(deadline) {
-				t.Fatal("subprocess did not start")
+				t.Fatal("in-process handler did not start")
 			}
 			time.Sleep(5 * time.Millisecond)
 		}
 	}
 	r := c.call("busy", "get_rules", object{})
 	if r["isError"] != true {
-		t.Fatal("unbounded subprocesses", r)
+		t.Fatal("unbounded concurrent calls", r)
 	}
 	for i := 0; i < maxCalls; i++ {
 		c.send(nil, "notifications/cancelled", object{"requestId": fmt.Sprintf("hold-%d", i)})
@@ -299,7 +298,6 @@ func TestCancelConcurrentSubprocessesAndRejectReplacedCWD(t *testing.T) {
 }
 
 func TestFramingAndCancellationWhileReading(t *testing.T) {
-	t.Setenv("HARNESS_MCP_TEST_HELPER", "1")
 	exe, _ := os.Executable()
 	body := strings.Repeat("x", maxFrame+100) + "\n" + `{"jsonrpc":"2.0","id":9,"method":"ping"}` + "\n"
 	var out bytes.Buffer
@@ -327,8 +325,6 @@ func TestFramingAndCancellationWhileReading(t *testing.T) {
 }
 
 func TestSlowConsumerBoundsPendingReplies(t *testing.T) {
-	t.Setenv("HARNESS_MCP_TEST_HELPER", "1")
-	t.Setenv("GORACE", "atexit_sleep_ms=0")
 	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -337,11 +333,10 @@ func TestSlowConsumerBoundsPendingReplies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exe, _ := os.Executable()
 	rd, wr := io.Pipe()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	s := server{ctx: ctx, stop: cancel, exe: exe, cwd: launchDir{path: dir, identity: identity}, out: json.NewEncoder(wr), calls: map[string]context.CancelFunc{}}
+	s := server{ctx: ctx, stop: cancel, exec: stubExecutor(), cwd: launchDir{path: dir, identity: identity}, out: json.NewEncoder(wr), calls: map[string]context.CancelFunc{}}
 	defer func() { rd.Close(); wr.Close(); s.wg.Wait() }()
 	tool := catalog()[0]
 	for i := 0; i < maxCalls; i++ {
@@ -361,5 +356,178 @@ func TestSlowConsumerBoundsPendingReplies(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatal("CLI subprocesses did not finish")
+	t.Fatal("in-process handlers did not finish")
+}
+
+func TestServeValidationErrors(t *testing.T) {
+	if err := Serve(context.Background(), strings.NewReader(""), io.Discard, "relative", "/tmp"); err == nil {
+		t.Fatal("accepted relative executable")
+	}
+	if err := ServeWithExecutor(context.Background(), strings.NewReader(""), io.Discard, "relative", stubExecutor()); err == nil {
+		t.Fatal("accepted relative cwd")
+	}
+	if err := ServeWithExecutor(context.Background(), strings.NewReader(""), io.Discard, t.TempDir(), nil); err == nil {
+		t.Fatal("accepted nil executor")
+	}
+	f := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(f, []byte("x"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := ServeWithExecutor(context.Background(), strings.NewReader(""), io.Discard, f, stubExecutor()); err == nil {
+		t.Fatal("accepted file as launch directory")
+	}
+}
+
+func TestInProcessMCPAndCLIParity(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HARNESS_ROUTER_HOME", home)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := fixtureWithExecutor(t, ops.NewDispatcher(home, exe))
+	c.legacy()
+
+	// 1. Unconfigured rules/config parity (rule_schema, get_rules, setup_required on apply_rules).
+	mcpSchema := c.call(10, "rule_schema", object{})
+	if mcpSchema["isError"] != false {
+		t.Fatalf("rule_schema failed: %v", mcpSchema)
+	}
+	var cliSchemaBuf bytes.Buffer
+	if err := ops.RunRules(context.Background(), home, c.cwd, "schema", strings.NewReader("{}"), &cliSchemaBuf); err != nil {
+		t.Fatal(err)
+	}
+	var cliSchema object
+	if err := json.Unmarshal(cliSchemaBuf.Bytes(), &cliSchema); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(mcpSchema["structuredContent"], cliSchema) {
+		t.Fatalf("rule_schema MCP vs CLI mismatch")
+	}
+
+	mcpUnconfErr := c.call(11, "apply_rules", object{"revision": config.UnconfiguredRevision, "rules": []any{}})
+	if mcpUnconfErr["isError"] != true {
+		t.Fatalf("expected setup_required error, got: %v", mcpUnconfErr)
+	}
+	var cliErrBuf bytes.Buffer
+	_ = ops.WriteConfigError(&cliErrBuf, ops.RunRules(context.Background(), home, c.cwd, "apply", strings.NewReader(`{"revision":"unconfigured","rules":[]}`), &cliErrBuf))
+	var cliErrObj object
+	if err := json.Unmarshal(cliErrBuf.Bytes(), &cliErrObj); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(mcpUnconfErr["structuredContent"], cliErrObj) {
+		t.Fatalf("setup_required error parity mismatch: mcp=%v cli=%v", mcpUnconfErr["structuredContent"], cliErrObj)
+	}
+
+	// 2. Configure router home and verify full config, rules, and harness parity in-process.
+	const cfgYAML = `routing_mode: tier_first
+models:
+  writer: {model: local-writer, protocol: ollama, url: "http://127.0.0.1:1", local: true, max_context: 2048}
+decision_models: [writer]
+tiers: {default: [writer], private: [writer]}
+`
+	if err := os.WriteFile(filepath.Join(home, "config.yaml"), []byte(cfgYAML), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.CompleteSetup(home, "", config.Model{}, func(*config.Config) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+
+	// get_config parity (workspace scope)
+	mcpCfg := c.call(12, "get_config", object{"scope": "workspace"})
+	if mcpCfg["isError"] != false {
+		t.Fatalf("get_config failed: %v", mcpCfg)
+	}
+	var cliCfgBuf bytes.Buffer
+	if err := ops.RunConfig(context.Background(), home, c.cwd, "get", strings.NewReader(`{"scope":"workspace"}`), &cliCfgBuf); err != nil {
+		t.Fatal(err)
+	}
+	var cliCfg object
+	if err := json.Unmarshal(cliCfgBuf.Bytes(), &cliCfg); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(mcpCfg["structuredContent"], cliCfg) {
+		t.Fatalf("get_config parity mismatch:\nmcp=%v\ncli=%v", mcpCfg["structuredContent"], cliCfg)
+	}
+
+	rev := mcpCfg["structuredContent"].(object)["revision"].(string)
+
+	// preview_rules parity
+	ruleDraft := object{
+		"scope":    "workspace",
+		"revision": rev,
+		"rules": []any{
+			object{"name": "Draft", "enabled": true, "workspace": ".", "keywords": []string{"draft"}, "target": "writer"},
+		},
+		"prompt":  "please DRAFT this",
+		"harness": "codex",
+	}
+	mcpPreview := c.call(13, "preview_rules", ruleDraft)
+	if mcpPreview["isError"] != false {
+		t.Fatalf("preview_rules failed: %v", mcpPreview)
+	}
+	draftJSON, _ := json.Marshal(ruleDraft)
+	var cliPreviewBuf bytes.Buffer
+	if err := ops.RunRules(context.Background(), home, c.cwd, "preview", bytes.NewReader(draftJSON), &cliPreviewBuf); err != nil {
+		t.Fatal(err)
+	}
+	var cliPreview object
+	if err := json.Unmarshal(cliPreviewBuf.Bytes(), &cliPreview); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(mcpPreview["structuredContent"], cliPreview) {
+		t.Fatalf("preview_rules parity mismatch")
+	}
+
+	// apply_rules -> revision_conflict -> reset_rules via MCP in-process
+	applyArgs := object{
+		"scope":    "workspace",
+		"revision": rev,
+		"rules": []any{
+			object{"name": "Draft", "enabled": true, "workspace": ".", "keywords": []string{"draft"}, "target": "writer"},
+		},
+	}
+	mcpApplied := c.call(14, "apply_rules", applyArgs)
+	if mcpApplied["isError"] != false {
+		t.Fatalf("apply_rules failed: %v", mcpApplied)
+	}
+	newRev := mcpApplied["structuredContent"].(object)["revision"].(string)
+	if newRev == rev {
+		t.Fatal("expected new revision after apply_rules")
+	}
+	mcpStale := c.call(15, "apply_rules", applyArgs)
+	if mcpStale["isError"] != true {
+		t.Fatalf("expected revision conflict: %v", mcpStale)
+	}
+	if mcpStale["structuredContent"].(object)["error"].(object)["code"] != "revision_conflict" {
+		t.Fatalf("unexpected conflict code: %v", mcpStale["structuredContent"])
+	}
+	mcpReset := c.call(16, "reset_rules", object{"scope": "workspace", "revision": newRev})
+	if mcpReset["isError"] != false {
+		t.Fatalf("reset_rules failed: %v", mcpReset)
+	}
+
+	// harness_profiles parity
+	mcpProfiles := c.call(17, "harness_profiles", object{"scope": "workspace"})
+	if mcpProfiles["isError"] != false {
+		t.Fatalf("harness_profiles failed: %v", mcpProfiles)
+	}
+	var cliProfilesBuf bytes.Buffer
+	if err := ops.RunOperation(context.Background(), ops.OperationRequest{
+		Home:       home,
+		Cwd:        c.cwd,
+		Executable: exe,
+		Group:      "harness",
+		Action:     "profiles",
+		Arguments:  json.RawMessage(`{"scope":"workspace"}`),
+	}, &cliProfilesBuf); err != nil {
+		t.Fatal(err)
+	}
+	var cliProfiles object
+	if err := json.Unmarshal(cliProfilesBuf.Bytes(), &cliProfiles); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(mcpProfiles["structuredContent"], cliProfiles) {
+		t.Fatalf("harness_profiles parity mismatch")
+	}
 }

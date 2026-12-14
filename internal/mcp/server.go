@@ -14,6 +14,8 @@ import (
 	"sync"
 
 	bundle "github.com/Helms-AI/harness-router"
+	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/ops"
 )
 
 const (
@@ -35,7 +37,7 @@ type request struct {
 type server struct {
 	ctx      context.Context
 	stop     context.CancelFunc
-	exe      string
+	exec     ops.Executor
 	cwd      launchDir
 	out      *json.Encoder
 	tools    []tool
@@ -48,11 +50,24 @@ type server struct {
 	wg       sync.WaitGroup
 }
 
-// Serve binds the stdio session to one existing directory. An executable and
-// working directory come only from the launcher; tool arguments cannot set them.
+// Serve binds the stdio session to one existing directory and dispatches all
+// tool calls in-process via internal/ops. An executable and working directory
+// come only from the launcher; tool arguments cannot set them.
 func Serve(ctx context.Context, in io.Reader, out io.Writer, exe, cwd string) error {
 	if !filepath.IsAbs(exe) || !filepath.IsAbs(cwd) {
 		return errors.New("MCP requires an absolute CLI executable and launch directory")
+	}
+	return ServeWithExecutor(ctx, in, out, cwd, ops.NewDispatcher(config.Home(), exe))
+}
+
+// ServeWithExecutor binds the stdio session to one existing directory and
+// dispatches all tool calls through exec in-process.
+func ServeWithExecutor(ctx context.Context, in io.Reader, out io.Writer, cwd string, exec ops.Executor) error {
+	if !filepath.IsAbs(cwd) {
+		return errors.New("MCP requires an absolute launch directory")
+	}
+	if exec == nil {
+		return errors.New("MCP requires an operation executor")
 	}
 	dir, err := filepath.EvalSymlinks(cwd)
 	if err != nil {
@@ -64,9 +79,8 @@ func Serve(ctx context.Context, in io.Reader, out io.Writer, exe, cwd string) er
 	}
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	current, _ := os.Stat(".")
-	location := launchDir{path: dir, identity: st, inherit: current != nil && os.SameFile(current, st)}
-	s := server{ctx: ctx, stop: stop, exe: exe, cwd: location, out: json.NewEncoder(out), tools: catalog(), calls: make(map[string]context.CancelFunc)}
+	location := launchDir{path: dir, identity: st}
+	s := server{ctx: ctx, stop: stop, exec: exec, cwd: location, out: json.NewEncoder(out), tools: catalog(), calls: make(map[string]context.CancelFunc)}
 	if closer, ok := in.(io.Closer); ok {
 		done := context.AfterFunc(ctx, func() { _ = closer.Close() })
 		defer done()
@@ -302,7 +316,7 @@ func (s *server) start(key string, id json.RawMessage, t *tool, args json.RawMes
 	s.mu.Unlock()
 	go func() {
 		defer s.wg.Done()
-		result := t.call(ctx, s.exe, s.cwd, args)
+		result := t.call(ctx, s.exec, s.cwd, args)
 		// Remove this generation before publishing its response; responders
 		// can immediately reuse their request ID after reading the result.
 		s.mu.Lock()

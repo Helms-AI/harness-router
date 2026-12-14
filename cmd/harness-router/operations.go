@@ -8,17 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
-	"github.com/Helms-AI/harness-router/internal/config"
 	"github.com/Helms-AI/harness-router/internal/harnesses"
 	"github.com/Helms-AI/harness-router/internal/operation"
+	"github.com/Helms-AI/harness-router/internal/ops"
 	"github.com/Helms-AI/harness-router/internal/service"
 )
 
@@ -116,42 +114,11 @@ func parseOperation(group, action string, args []string, in io.Reader) (map[stri
 	}
 	return fields, interactive, nil
 }
+
 func remoteOperation(ctx context.Context, rt service.Runtime, cwd string, q operation.Call) (json.RawMessage, error) {
-	var result json.RawMessage
-	b, e := json.Marshal(struct {
-		Cwd string `json:"cwd"`
-		operation.Call
-	}{cwd, q})
-	if e != nil {
-		return nil, e
-	}
-	req, e := http.NewRequestWithContext(ctx, http.MethodPost, "http://127.0.0.1:"+strconv.Itoa(rt.Port)+"/_router/operate", bytes.NewReader(b))
-	if e != nil {
-		return nil, e
-	}
-	req.Header.Set("Authorization", "Bearer "+config.Token())
-	req.Header.Set("Content-Type", "application/json")
-	client := http.Client{Timeout: 40 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, e := client.Do(req)
-	if e != nil {
-		return nil, errors.New("could not reach the workspace router")
-	}
-	defer resp.Body.Close()
-	data, e := io.ReadAll(io.LimitReader(resp.Body, (4<<20)+1))
-	if e != nil || len(data) > 4<<20 || !json.Valid(data) {
-		return nil, errors.New("invalid response from native operation service")
-	}
-	if resp.StatusCode/100 != 2 {
-		var failure struct{ Error struct{ Message string } }
-		_ = json.Unmarshal(data, &failure)
-		if failure.Error.Message != "" {
-			return nil, errors.New(failure.Error.Message)
-		}
-		return nil, fmt.Errorf("router operation returned HTTP %d", resp.StatusCode)
-	}
-	result = bytes.TrimSpace(data)
-	return result, nil
+	return ops.RemoteOperation(ctx, rt, cwd, q)
 }
+
 func operationCLI(ctx context.Context, home string, args []string, in io.Reader, out io.Writer) error {
 	group := args[0]
 	if len(args) < 2 {
@@ -171,8 +138,8 @@ func operationCLI(ctx context.Context, home string, args []string, in io.Reader,
 	if !operation.Known(group, action) {
 		return errors.New("unsupported operation")
 	}
-	if os.Getenv("HARNESS_ROUTER_MANAGED_SESSION") != "" && (group == "harness" && action != "list" && action != "doctor" || group == "session" && action != "list" && action != "get" && action != "events" && action != "diff" || group == "fanout" && action != "events" && action != "results") {
-		return errors.New("a managed native child cannot dispatch another session or alter onboarding")
+	if err := ops.CheckManagedSessionGuard(group, action); err != nil {
+		return err
 	}
 	fields, interactive, e := parseOperation(group, action, args[2:], in)
 	if e != nil {
@@ -190,105 +157,55 @@ func operationCLI(ctx context.Context, home string, args []string, in io.Reader,
 		return e
 	}
 	encode := json.NewEncoder(out).Encode
-	if group == "harness" {
+	if group == "harness" && action == "login" && interactive {
+		if !terminalInput(in) {
+			return errors.New("interactive native authentication requires a terminal")
+		}
 		var q harnesses.Request
 		if e = operation.Decode(raw, &q); e != nil {
 			return e
 		}
 		m := harnesses.New(home)
 		defer m.Close()
-		switch action {
-		case "list":
-			h, e := m.List(ctx, cwd)
-			if e != nil {
-				return e
-			}
-			return encode(map[string]any{"harnesses": h})
-		case "doctor":
-			h, e := m.Get(ctx, cwd, q.Target)
-			if e != nil {
-				return e
-			}
-			return encode(h)
-		case "profiles":
-			v, e := m.Profiles(cwd, q.Scope)
-			if e != nil {
-				return e
-			}
-			return encode(v)
-		case "set-profile", "reset-profile":
-			if action == "set-profile" && q.Profile == nil || action == "reset-profile" && q.Profile != nil {
-				return errors.New("provide a profile for set-profile or omit it for reset-profile")
-			}
-			v, e := m.SetProfile(ctx, cwd, q.Scope, q.Revision, q.Target, q.Profile)
-			if e != nil {
-				return e
-			}
-			return encode(v)
-		case "login":
-			if interactive {
-				if !terminalInput(in) {
-					return errors.New("interactive native authentication requires a terminal")
-				}
-				op, e := m.Interactive(ctx, cwd, q, in, os.Stderr)
-				if e != nil {
-					return e
-				}
-				if e = encode(op); e != nil {
-					return e
-				}
-				if op.Status != "ready" {
-					return errors.New("native profile is not ready")
-				}
-				return nil
-			}
+		op, e := m.Interactive(ctx, cwd, q, in, os.Stderr)
+		if e != nil {
+			return e
 		}
+		if e = encode(op); e != nil {
+			return e
+		}
+		if op.Status != "ready" {
+			return errors.New("native profile is not ready")
+		}
+		return nil
 	}
 	if interactive && !watch {
 		return errors.New("interactive mode is available for native login or session attach")
-	}
-	if e = config.LoadEnv(home); e != nil {
-		return errors.New("could not load router environment")
 	}
 	exe, e := os.Executable()
 	if e != nil {
 		return e
 	}
-	rt, e := service.Status(ctx, home)
+	if !watch {
+		return ops.RunOperation(ctx, ops.OperationRequest{
+			Home:       home,
+			Cwd:        cwd,
+			Executable: exe,
+			Group:      group,
+			Action:     action,
+			Arguments:  raw,
+		}, out)
+	}
+	rt, e := ops.EnsureDaemon(ctx, home, exe, group, action)
 	if e != nil {
-		if group == "harness" && (action == "install" || action == "ensure" || action == "login") {
-			e = config.PrepareDashboard(home, func() error { return ensureRouterToken(home) })
-		} else {
-			e = checkReady(home)
-		}
-		if e != nil {
-			return e
-		}
-		rt, e = service.Start(ctx, home, exe)
-		if e != nil {
-			return e
-		}
+		return e
 	}
 	call := func(ctx context.Context, action string, f map[string]any) (json.RawMessage, error) {
 		b, e := json.Marshal(f)
 		if e != nil {
 			return nil, e
 		}
-		return remoteOperation(ctx, rt, cwd, operation.Call{Command: group, Action: action, Arguments: b})
-	}
-	if group == "fanout" && action == "share" {
-		value, err := shareFanout(ctx, home, cwd, raw, call)
-		if err != nil {
-			return err
-		}
-		return encode(value)
-	}
-	if !watch {
-		result, e := call(ctx, action, fields)
-		if e != nil {
-			return e
-		}
-		return encode(result)
+		return ops.RemoteOperation(ctx, rt, cwd, operation.Call{Command: group, Action: action, Arguments: b})
 	}
 	ctx, cancel := signal.NotifyContext(ctx, os.Interrupt)
 	defer cancel()

@@ -1,4 +1,4 @@
-// Package mcp exposes the router's typed CLI commands over MCP stdio.
+// Package mcp exposes the router's typed operations over MCP stdio in-process.
 package mcp
 
 import (
@@ -6,14 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/Helms-AI/harness-router/internal/config"
+	"github.com/Helms-AI/harness-router/internal/ops"
 )
 
 type object = map[string]any
@@ -56,8 +54,8 @@ func catalog() []tool {
 		"decision_models", "min_confidence", "decision_timeout_ms")
 	change := record(object{"scope": scope, "revision": revision, "work_types": works, "rules": config.RuleCommandSchema("apply")["properties"].(map[string]any)["rules"],
 		"reset_work_types": object{"type": "boolean", "const": true}, "decision_policy": policy}, "revision")
-	// Claude tool definitions require a plain top-level object. The CLI
-	// enforces the exclusive alternatives for all clients.
+	// Claude tool definitions require a plain top-level object. The operation
+	// dispatcher enforces the exclusive alternatives for all clients.
 	change["description"] = "Provide the base revision and proposed changes. The CLI validates all references and applies the final policy atomically."
 	try := record(object{"scope": scope, "revision": revision, "work_types": works, "prompt": str, "harness": str}, "prompt")
 	try["description"] = "A draft work_types array requires its base revision."
@@ -103,7 +101,6 @@ func toolError(message string) object {
 type launchDir struct {
 	path     string
 	identity os.FileInfo
-	inherit  bool
 }
 
 func (d launchDir) matches() bool {
@@ -115,7 +112,7 @@ func (d launchDir) matches() bool {
 	return err == nil && os.SameFile(d.identity, info)
 }
 
-func (t tool) call(ctx context.Context, exe string, cwd launchDir, args json.RawMessage) object {
+func (t tool) call(ctx context.Context, exec ops.Executor, cwd launchDir, args json.RawMessage) object {
 	if len(args) == 0 {
 		args = json.RawMessage("{}")
 	}
@@ -130,16 +127,13 @@ func (t tool) call(ctx context.Context, exe string, cwd launchDir, args json.Raw
 	if !cwd.matches() {
 		return toolError("The MCP launch directory changed. Reopen the server from the intended workspace.")
 	}
-	cmd := exec.CommandContext(ctx, exe, t.group, t.verb)
-	if !cwd.inherit {
-		cmd.Dir = cwd.path
-	}
-	cmd.Stdin = bytes.NewReader(args)
-	cmd.WaitDelay = 2 * time.Second
 	var output boundedOutput
-	cmd.Stdout = &output
-	cmd.Stderr = io.Discard
-	err := cmd.Run()
+	err := exec.Execute(ctx, ops.Request{
+		Group:     t.group,
+		Verb:      t.verb,
+		Cwd:       cwd.path,
+		Arguments: args,
+	}, &output)
 	if ctx.Err() != nil {
 		return toolError("The CLI request was cancelled.")
 	}
@@ -147,8 +141,8 @@ func (t tool) call(ctx context.Context, exe string, cwd launchDir, args json.Raw
 		return toolError("The CLI response exceeded the maximum size.")
 	}
 	raw := bytes.TrimSpace(output.buf.Bytes())
-	// Only the CLI's public JSON result crosses into the harness. Process
-	// diagnostics may contain user paths, private drafts or credentials.
+	// Only the operation's public JSON result crosses into the harness.
+	// Internal diagnostics may contain user paths, private drafts or credentials.
 	if len(raw) == 0 || raw[0] != '{' || !json.Valid(raw) {
 		return toolError("The router CLI did not return a valid JSON response.")
 	}
@@ -158,8 +152,8 @@ func (t tool) call(ctx context.Context, exe string, cwd launchDir, args json.Raw
 		"structuredContent": json.RawMessage(raw), "isError": err != nil}
 }
 
-// Reject foreign fields before passing any data into a child CLI. The CLI
-// remains authoritative for value limits, selector semantics and revisions.
+// Reject foreign fields before passing any data into an operation handler.
+// The handler remains authoritative for value limits, selector semantics and revisions.
 func accepts(s object, d *json.Decoder) bool {
 	item, err := d.Token()
 	if err != nil {
