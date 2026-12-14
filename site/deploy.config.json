@@ -3,7 +3,7 @@
   "pluginName": "harness-router",
   "repository": "https://github.com/Helms-AI/harness-router",
   "marketplace": "Helms-AI/marketplace",
-  "marketplaceAlias": "ryanhelms",
+  "marketplaceAlias": "helms-ai",
   "sitePath": "site",
   "pluginPath": ".",
   "cloudflare": {

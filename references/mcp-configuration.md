@@ -4,10 +4,10 @@ Ask “Which work types and rules apply in this workspace?” The installed plug
 
 ## Connect a host
 
-Install `harness-router@ryanhelms` from this marketplace. Make Node.js available on the host application's PATH. Run the installed plugin's `scripts/ensure-binary.sh` on macOS or Linux, or `scripts/ensure-binary.ps1` on Windows, once for this release. The bootstrap returns the path to the cached native executable. The plugin's stdio launcher checks that executable against the package's SHA-256 pin each time the host connects.
+Install `harness-router@helms-ai` from this marketplace. Make Node.js available on the host application's PATH. Run the installed plugin's `scripts/ensure-binary.sh` on macOS or Linux, or `scripts/ensure-binary.ps1` on Windows, once for this release. The bootstrap returns the path to the cached native executable. The plugin's stdio launcher checks that executable against the package's SHA-256 pin each time the host connects.
 
-- In Claude Code, use `/plugin marketplace add Helms-AI/marketplace` and `/plugin install harness-router@ryanhelms`. Open a new session in your project and use `/mcp` to check the plugin server. [Claude Code plugin components](https://code.claude.com/docs/en/plugins/manifest-reference)
-- In Codex, use `codex plugin marketplace add Helms-AI/marketplace` and `codex plugin add harness-router@ryanhelms`. Start Codex in the project and check `/mcp`. [Codex marketplace installation](https://developers.openai.com/plugins/build/plugins)
+- In Claude Code, use `/plugin marketplace add Helms-AI/marketplace` and `/plugin install harness-router@helms-ai`. Open a new session in your project and use `/mcp` to check the plugin server. [Claude Code plugin components](https://code.claude.com/docs/en/plugins/manifest-reference)
+- In Codex, use `codex plugin marketplace add Helms-AI/marketplace` and `codex plugin add harness-router@helms-ai`. Start Codex in the project and check `/mcp`. [Codex marketplace installation](https://developers.openai.com/plugins/build/plugins)
 
 The server binds to its launch directory. Choose `workspace` to change settings for that exact directory or `global` to update defaults. The default scope is `global`. For another directory, open a new host session there. For development, build with `make build` and configure a stdio MCP client to run the absolute path to `bin/harness-router` with argument `mcp` from the desired directory. The release install continues to use its packaged pins.
 

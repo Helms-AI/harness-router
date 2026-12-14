@@ -31,7 +31,7 @@ Harness Router integrates with coding harnesses in two ways: **native prompt int
 1. Add the marketplace and install the plugin:
    ```text
    /plugin marketplace add Helms-AI/marketplace
-   /plugin install harness-router@ryanhelms
+   /plugin install harness-router@helms-ai
    ```
    (For local development, pass `claude --plugin-dir /path/to/harness-router`.)
 2. Run `./scripts/ensure-binary.sh` (Windows: `.\scripts\ensure-binary.ps1`) once inside the installed plugin directory to verify and cache the native executable against `vendor/checksums.json`. Ensure Node.js is on `PATH` for the checksum-verifying `.mcp.json` launcher and packaged hooks.
@@ -42,7 +42,7 @@ Harness Router integrates with coding harnesses in two ways: **native prompt int
 1. Register the marketplace and add the plugin:
    ```sh
    codex plugin marketplace add Helms-AI/marketplace
-   codex plugin add harness-router@ryanhelms
+   codex plugin add harness-router@helms-ai
    ```
 2. Bootstrap the binary once via `./scripts/ensure-binary.sh` (or `ensure-binary.ps1`).
 3. Review and trust the plugin's `UserPromptSubmit` hook in `/hooks`. When launching via `harness-router run codex`, the router validates trust via `codex app-server` `hooks/list`; if untrusted, it prints the exact `codex -c …` review command so you can trust it in `/hooks` before submitting prompts.
