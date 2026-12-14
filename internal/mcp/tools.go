@@ -12,6 +12,7 @@ import (
 
 	"github.com/Helms-AI/harness-router/internal/config"
 	"github.com/Helms-AI/harness-router/internal/ops"
+	"github.com/Helms-AI/mcp-kit-go/guards"
 )
 
 type object = map[string]any
@@ -77,6 +78,30 @@ func catalog() []tool {
 func (t tool) definition() object {
 	return object{"name": t.name, "description": t.description, "inputSchema": t.schema,
 		"annotations": object{"readOnlyHint": !t.write, "destructiveHint": t.write, "openWorldHint": t.network}}
+}
+
+// ToolDescriptors projects the MCP tool catalog into mcp-kit-go guard descriptors.
+func ToolDescriptors() []guards.ToolDescriptor {
+	tools := catalog()
+	out := make([]guards.ToolDescriptor, 0, len(tools))
+	for _, t := range tools {
+		desc := strings.TrimSpace(t.description)
+		if t.write && !strings.HasPrefix(desc, guards.WriteDescriptionPrefix) {
+			desc = guards.WriteDescriptionPrefix + " " + desc
+		}
+		out = append(out, guards.ToolDescriptor{
+			Name:        t.name,
+			Description: desc,
+			Write:       t.write,
+			CLIPath:     []string{t.group, t.verb},
+		})
+	}
+	return out
+}
+
+// ValidateCatalogInvariants validates every registered MCP tool against mcp-kit-go guards.
+func ValidateCatalogInvariants() error {
+	return guards.ValidateToolInvariants("", ToolDescriptors())
 }
 
 const maxReply = 4 << 20

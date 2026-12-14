@@ -1,5 +1,9 @@
 # Documentation Log
 
+## 2026-12-14
+
+- Adopted `github.com/Helms-AI/mcp-kit-go v0.1.0` (`guards` and `audit`) across `internal/mcp` and `internal/ops`, adding `HARNESS_ROUTER_READ_ONLY` / `x-mcp-read-only` read-only gating, `HARNESS_ROUTER_AUDIT_LOG` JSONL audit logging, canonical `operations.spec.json` (`OperationSpec v1` for all 44 CLI + MCP operations), and the 5-layer MCP conformance testing gate (`internal/mcp/conformance_test.go`).
+
 ## 2026-12-13
 
 - Updated the Go module to `github.com/Helms-AI/harness-router` and the installation instructions to use `Helms-AI/marketplace`. The installed catalog alias remains `ryanhelms`.

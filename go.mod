@@ -1,13 +1,14 @@
 module github.com/Helms-AI/harness-router
 
-go 1.23.0
+go 1.25.0
 
 toolchain go1.27.3
 
 require (
+	github.com/Helms-AI/mcp-kit-go v0.1.0
 	github.com/google/uuid v1.6.0
 	github.com/pelletier/go-toml/v2 v2.2.3
-	golang.org/x/sys v0.31.0
+	golang.org/x/sys v0.41.0
 	google.golang.org/protobuf v1.36.10
 	gopkg.in/yaml.v3 v3.0.1
 	modernc.org/sqlite v1.36.3

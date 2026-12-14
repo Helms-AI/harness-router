@@ -8,13 +8,58 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
+	"time"
 
 	"github.com/Helms-AI/harness-router/internal/config"
 	"github.com/Helms-AI/harness-router/internal/operation"
+	"github.com/Helms-AI/mcp-kit-go/audit"
+	"github.com/Helms-AI/mcp-kit-go/guards"
 )
+
+const (
+	// ReadOnlyEnv enables read-only gating across CLI and MCP surfaces.
+	ReadOnlyEnv = "HARNESS_ROUTER_READ_ONLY"
+	// AuditLogEnv points to an optional JSONL file where mutating calls are audited.
+	AuditLogEnv = "HARNESS_ROUTER_AUDIT_LOG"
+)
+
+// ErrReadOnlyMode is returned when a mutating operation is invoked while read-only mode is active.
+var ErrReadOnlyMode = errors.New("operation blocked in read-only mode")
+
+var writeActions = map[string][]string{
+	"config":  {"apply"},
+	"rules":   {"apply", "reset"},
+	"harness": {"set-profile", "reset-profile", "install", "login", "ensure", "cancel"},
+	"session": {"start", "claim", "release", "send", "approve", "interrupt", "stop", "retry"},
+	"fanout":  {"run", "retry", "synthesize", "share"},
+	"jobs":    {"cancel", "retry"},
+}
+
+// IsWrite reports whether (group, verb) mutates state or triggers side effects.
+func IsWrite(group, verb string) bool { return slices.Contains(writeActions[group], verb) }
+
+// IsReadOnlyEnv parses a read-only toggle value using mcp-kit-go guards semantics.
+func IsReadOnlyEnv(value string) bool {
+	if value == "" {
+		return false
+	}
+	h := make(http.Header, 1)
+	h.Set(guards.ReadOnlyHeader, value)
+	return guards.IsReadOnlyRequest(h)
+}
+
+// IsReadOnlyFromEnv reports whether ReadOnlyEnv is enabled via getenv.
+func IsReadOnlyFromEnv(getenv func(string) string) bool {
+	if getenv == nil {
+		return false
+	}
+	return IsReadOnlyEnv(getenv(ReadOnlyEnv))
+}
 
 // Request describes a single typed router operation invocation.
 type Request struct {
@@ -22,6 +67,10 @@ type Request struct {
 	Verb      string          `json:"verb"`
 	Cwd       string          `json:"cwd"`
 	Arguments json.RawMessage `json:"arguments"`
+	ReadOnly  bool            `json:"read_only,omitempty"`
+	RequestID string          `json:"request_id,omitempty"`
+	Tool      string          `json:"tool,omitempty"`
+	Caller    string          `json:"caller,omitempty"`
 }
 
 // Executor dispatches a typed router operation in-process and writes its JSON
@@ -59,12 +108,44 @@ type OperationErrorEnvelope struct {
 type Dispatcher struct {
 	Home       string
 	Executable string
+	ReadOnly   bool
+	Audit      audit.Writer
+	Caller     string
 }
 
 // NewDispatcher creates a Dispatcher bound to the given router state home and
 // executable path (used only if the background daemon needs to be started).
 func NewDispatcher(home, exe string) *Dispatcher {
 	return &Dispatcher{Home: home, Executable: exe}
+}
+
+func (d *Dispatcher) recordAudit(ctx context.Context, req Request, readOnly bool, status string, durationMS int64, errMsg string) {
+	if d.Audit == nil {
+		return
+	}
+	reqID := req.RequestID
+	if reqID == "" {
+		reqID = guards.NewRequestID()
+	}
+	caller := req.Caller
+	if caller == "" {
+		caller = d.Caller
+	}
+	if caller == "" {
+		caller = "cli"
+	}
+	_ = d.Audit.Write(ctx, audit.Entry{
+		Timestamp:  time.Now().UTC(),
+		RequestID:  reqID,
+		Tool:       req.Tool,
+		Operation:  req.Group + "." + req.Verb,
+		Caller:     caller,
+		ReadOnly:   readOnly,
+		Write:      IsWrite(req.Group, req.Verb),
+		Status:     status,
+		DurationMS: durationMS,
+		Error:      errMsg,
+	})
 }
 
 // Execute dispatches req to the matching in-process handler and writes the
@@ -78,16 +159,28 @@ func (d *Dispatcher) Execute(ctx context.Context, req Request, out io.Writer) er
 	if len(args) == 0 {
 		args = json.RawMessage("{}")
 	}
+	readOnly := d.ReadOnly || req.ReadOnly
+	isWrite := IsWrite(req.Group, req.Verb)
+	if readOnly && isWrite {
+		d.recordAudit(ctx, req, true, audit.StatusBlocked, 0, ErrReadOnlyMode.Error())
+		if req.Group == "config" || req.Group == "rules" {
+			return WriteConfigError(out, ErrReadOnlyMode)
+		}
+		return WriteOperationError(out, ErrReadOnlyMode)
+	}
+
+	started := time.Now()
+	var err error
 	switch req.Group {
 	case "config":
-		return WriteConfigError(out, RunConfig(ctx, home, req.Cwd, req.Verb, bytes.NewReader(args), out))
+		err = WriteConfigError(out, RunConfig(ctx, home, req.Cwd, req.Verb, bytes.NewReader(args), out))
 	case "rules":
-		return WriteConfigError(out, RunRules(ctx, home, req.Cwd, req.Verb, bytes.NewReader(args), out))
+		err = WriteConfigError(out, RunRules(ctx, home, req.Cwd, req.Verb, bytes.NewReader(args), out))
 	default:
 		if !operation.Known(req.Group, req.Verb) {
 			return WriteOperationError(out, errors.New("unsupported operation"))
 		}
-		err := RunOperation(ctx, OperationRequest{
+		opErr := RunOperation(ctx, OperationRequest{
 			Home:       home,
 			Cwd:        req.Cwd,
 			Executable: d.Executable,
@@ -95,8 +188,18 @@ func (d *Dispatcher) Execute(ctx context.Context, req Request, out io.Writer) er
 			Action:     req.Verb,
 			Arguments:  args,
 		}, out)
-		return WriteOperationError(out, err)
+		err = WriteOperationError(out, opErr)
 	}
+	if isWrite {
+		status := audit.StatusOK
+		errMsg := ""
+		if err != nil {
+			status = audit.StatusError
+			errMsg = err.Error()
+		}
+		d.recordAudit(ctx, req, readOnly, status, time.Since(started).Milliseconds(), errMsg)
+	}
+	return err
 }
 
 // WriteConfigError emits a bounded, structured JSON error payload to out for
@@ -109,6 +212,8 @@ func WriteConfigError(out io.Writer, err error) error {
 	var pathErr *os.PathError
 	var linkErr *os.LinkError
 	switch {
+	case errors.Is(err, ErrReadOnlyMode):
+		code, message = "read_only_mode", "Operation is disabled while read-only mode is active."
 	case errors.Is(err, config.ErrRoutingConflict):
 		code, message = "revision_conflict", "The configuration changed. Read the current revision and retry the draft."
 	case errors.Is(err, config.ErrDecisionVerification):
