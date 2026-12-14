@@ -1,4 +1,4 @@
-package main
+package ops
 
 import (
 	"bytes"
@@ -24,8 +24,10 @@ import (
 
 // Pin the independently packaged CLI and its dependency-free runtime. A global operator
 // binding can select a newer approved installation without changing the router binary.
-const bundledBusVersion = "0.5.0"
-const bundledBusHash = "a3fb405ca15c9100cd81bd89e34569cf8fe982560107df3c4f0b3b4effac265f"
+const (
+	BundledBusVersion = "0.5.0"
+	BundledBusHash    = "a3fb405ca15c9100cd81bd89e34569cf8fe982560107df3c4f0b3b4effac265f"
+)
 
 var (
 	busRoomName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
@@ -35,14 +37,16 @@ var (
 	busID       = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$`)
 )
 
-type busBinding struct {
+// BusBinding configures a verified Agent Bus installation for fanout share.
+type BusBinding struct {
 	PluginRoot        string `json:"plugin_root"`
 	SHA256            string `json:"sha256"`
 	Node              string `json:"node,omitempty"`
 	PassSlackBotToken bool   `json:"pass_slack_bot_token,omitempty"`
 }
 
-type shareReceipt struct {
+// ShareReceipt is returned after posting a fan-out completion summary to Agent Bus.
+type ShareReceipt struct {
 	Status          string `json:"status"`
 	Group           string `json:"group"`
 	Room            string `json:"room"`
@@ -51,10 +55,13 @@ type shareReceipt struct {
 	ConfirmedRoutes int    `json:"confirmed_routes"`
 }
 
-type fanoutResultsCall func(context.Context, string, map[string]any) (json.RawMessage, error)
+// FanoutResultsCall fetches fan-out results from the router daemon.
+type FanoutResultsCall func(context.Context, string, map[string]any) (json.RawMessage, error)
 
-func shareFanout(ctx context.Context, home, cwd string, raw json.RawMessage, call fanoutResultsCall) (shareReceipt, error) {
-	var out shareReceipt
+// ShareFanout validates a fanout share request and posts only target/status
+// summaries to the named Agent Bus room.
+func ShareFanout(ctx context.Context, home, cwd string, raw json.RawMessage, call FanoutResultsCall) (ShareReceipt, error) {
+	var out ShareReceipt
 	var args struct {
 		ID   string `json:"id"`
 		Room string `json:"room"`
@@ -105,7 +112,7 @@ func shareFanout(ctx context.Context, home, cwd string, raw json.RawMessage, cal
 	}
 	body := strings.Join(lines, "\n")
 	key := sha256.Sum256([]byte(args.ID + "\x00" + args.Room + "\x00" + body))
-	out = shareReceipt{Group: args.ID, Room: args.Room, SubmissionID: "fanout-" + hex.EncodeToString(key[:])}
+	out = ShareReceipt{Group: args.ID, Room: args.Room, SubmissionID: "fanout-" + hex.EncodeToString(key[:])}
 
 	node, entry, env, cleanup, err := busRuntime(home, cwd)
 	if err != nil {
@@ -168,7 +175,7 @@ func (b *busOutput) Write(p []byte) (int, error) {
 }
 
 func busRuntime(home, cwd string) (node, entry string, env []string, cleanup func(), err error) {
-	var cfg busBinding
+	var cfg BusBinding
 	raw, e := os.ReadFile(filepath.Join(home, "agent-bus-share.json"))
 	var roots []string
 	switch {
@@ -181,7 +188,7 @@ func busRuntime(home, cwd string) (node, entry string, env []string, cleanup fun
 		}
 		roots = []string{cfg.PluginRoot}
 	case errors.Is(e, os.ErrNotExist):
-		cfg.SHA256 = bundledBusHash
+		cfg.SHA256 = BundledBusHash
 		userHome, e := os.UserHomeDir()
 		if e != nil {
 			return "", "", nil, nil, e
@@ -200,7 +207,7 @@ func busRuntime(home, cwd string) (node, entry string, env []string, cleanup fun
 				continue
 			}
 			for _, market := range markets {
-				roots = append(roots, filepath.Join(cache, market.Name(), "agent-bus", bundledBusVersion))
+				roots = append(roots, filepath.Join(cache, market.Name(), "agent-bus", BundledBusVersion))
 			}
 		}
 	default:
@@ -240,7 +247,7 @@ func busRuntime(home, cwd string) (node, entry string, env []string, cleanup fun
 			return
 		}
 	}
-	return node, filepath.Join(dir, "scripts", "agent-bus"), busEnvironment(cfg.PassSlackBotToken), cleanup, nil
+	return node, filepath.Join(dir, "scripts", "agent-bus"), BusEnvironment(cfg.PassSlackBotToken), cleanup, nil
 }
 
 func verifiedBusFiles(root, want string) map[string][]byte {
@@ -342,7 +349,8 @@ func busNode(configured, cwd string) (string, error) {
 	return "", errors.New("a trusted Node.js executable outside the workspace is required for Agent Bus")
 }
 
-func busEnvironment(slack bool) []string {
+// BusEnvironment returns the filtered environment variables passed to Agent Bus.
+func BusEnvironment(slack bool) []string {
 	keys := []string{"HOME", "USERPROFILE", "SystemRoot", "TMPDIR", "TEMP", "TMP", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME",
 		"AGENT_BUS_AGENT", "AGENT_BUS_CONFIG", "AGENT_BUS_ROOT", "AGENT_BUS_PROJECT_SCOPE", "AGENT_BUS_NO_PROJECT_CONFIG"}
 	if slack {

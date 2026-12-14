@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/Helms-AI/harness-router/internal/config"
 	"github.com/Helms-AI/harness-router/internal/egress"
+	"github.com/Helms-AI/harness-router/internal/ops"
 	"github.com/Helms-AI/harness-router/internal/router"
 	"github.com/Helms-AI/harness-router/internal/spi"
 )
@@ -146,35 +146,5 @@ func (s setupChoice) selection(home string) (string, config.Model, error) {
 }
 
 func ensureRouterToken(home string) error {
-	if config.Token() != "" {
-		return nil
-	}
-	if _, set := os.LookupEnv("HARNESS_ROUTER_TOKEN"); set {
-		return errors.New("HARNESS_ROUTER_TOKEN is explicitly empty; remove its empty assignment or supply a nonempty token")
-	}
-	path := filepath.Join(home, ".env")
-	key := "HARNESS_ROUTER_TOKEN=" + config.Random() + "\n"
-	if err := newExclusive(path, []byte(key)); err != nil {
-		if !os.IsExist(err) {
-			return err
-		}
-		if err := config.SecretFile(path); err != nil {
-			return err
-		}
-		f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0600)
-		if err != nil {
-			return err
-		}
-		_, writeErr := io.WriteString(f, "\n"+key)
-		if err := errors.Join(writeErr, f.Close()); err != nil {
-			return err
-		}
-	}
-	if err := config.LoadEnv(home); err != nil {
-		return err
-	}
-	if config.Token() == "" {
-		return errors.New("set HARNESS_ROUTER_TOKEN in the existing private environment file")
-	}
-	return nil
+	return ops.EnsureRouterToken(home)
 }

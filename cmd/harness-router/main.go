@@ -12,6 +12,7 @@ import (
 	"github.com/Helms-AI/harness-router/internal/egress"
 	"github.com/Helms-AI/harness-router/internal/ingress"
 	"github.com/Helms-AI/harness-router/internal/mcp"
+	"github.com/Helms-AI/harness-router/internal/ops"
 	"github.com/Helms-AI/harness-router/internal/router"
 	"github.com/Helms-AI/harness-router/internal/service"
 	"github.com/Helms-AI/harness-router/internal/telemetry"
@@ -48,11 +49,7 @@ func printJSON(v any) error {
 	return enc.Encode(v)
 }
 func load(home string) (*config.Store, error) {
-	s := &config.Store{}
-	if e := s.Reload(home); e != nil {
-		return nil, e
-	}
-	return s, nil
+	return ops.LoadStore(home)
 }
 func flagPresent(args []string, key string) bool {
 	for _, a := range args {
@@ -61,18 +58,6 @@ func flagPresent(args []string, key string) bool {
 		}
 	}
 	return false
-}
-func newExclusive(path string, b []byte) error {
-	f, e := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if e != nil {
-		return e
-	}
-	_, e = f.Write(b)
-	ce := f.Close()
-	if e != nil {
-		return e
-	}
-	return ce
 }
 func evaluate(ctx context.Context, home string) error {
 	s, e := load(home)
@@ -132,11 +117,7 @@ func run(args []string) error {
 	}
 	switch args[0] {
 	case "session", "fanout", "harness", "stats", "jobs":
-		err := operationCLI(ctx, home, args, os.Stdin, os.Stdout)
-		if err != nil {
-			_ = json.NewEncoder(os.Stdout).Encode(map[string]string{"error": err.Error()})
-		}
-		return err
+		return ops.WriteOperationError(os.Stdout, operationCLI(ctx, home, args, os.Stdin, os.Stdout))
 	}
 	if args[0] == "config" {
 		return configCLIResult(configCommand(ctx, home, args[1:], os.Stdin, os.Stdout))

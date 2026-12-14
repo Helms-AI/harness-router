@@ -13,6 +13,7 @@ import (
 
 	"github.com/Helms-AI/harness-router/internal/config"
 	"github.com/Helms-AI/harness-router/internal/ingress"
+	"github.com/Helms-AI/harness-router/internal/ops"
 	"github.com/Helms-AI/harness-router/internal/router"
 	"github.com/Helms-AI/harness-router/internal/service"
 )
@@ -133,12 +134,5 @@ func nativeRequest(args []string, in io.Reader) (ingress.NativeResult, error) {
 }
 
 func checkReady(home string) error {
-	store, err := load(home)
-	if err != nil {
-		return errors.New("Router setup is required. Run harness-router setup to select and verify a decision model")
-	}
-	if !store.Load().SetupVerified() {
-		return errors.New("Router setup is required. Run harness-router setup to select and verify a decision model")
-	}
-	return nil
+	return ops.CheckReady(home)
 }
