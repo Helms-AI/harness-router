@@ -1,0 +1,634 @@
+.product-story {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  border-block-end: 1px solid var(--line-200);
+  background: var(--bg-000);
+  --travel: 720ms cubic-bezier(0.2, 0.72, 0.15, 1);
+}
+.product-story :is(h1, figure, p) {
+  margin: 0;
+}
+.product-story .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.product-story :is(.brand, .actions, .receipt, .line) {
+  display: flex;
+  align-items: center;
+}
+.product-story .frame {
+  width: min(var(--max), 100% - 2 * var(--product-gutter));
+  margin: auto;
+}
+.product-story .actions > a:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--text-100);
+  font-weight: 500;
+  min-height: 44px;
+  padding-inline: 5px;
+}
+.product-story .actions > a:last-child:hover {
+  color: var(--accent-text);
+}
+.product-story .actions {
+  flex-wrap: wrap;
+}
+.product-story .brand {
+  color: var(--text-100);
+}
+.product-story .copy,
+.product-story .sequence,
+.product-story .screen canvas {
+  transition:
+    opacity var(--travel),
+    transform var(--travel);
+}
+
+#root .product-story h1,
+#root .product-story .brand,
+#root .product-story .line strong {
+  font-family: var(--font-display);
+}
+#root .product-story .screen,
+#root .product-story .screen::after,
+#root .product-story .screen::before {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#root .product-story .screen {
+  z-index: -1;
+}
+#root .product-story .screen::after,
+#root .product-story .screen::before {
+  content: '';
+  z-index: 1;
+}
+#root .product-story .screen::after {
+  --ink: var(--bg-000);
+  --dense: color-mix(in srgb, var(--ink) 95%, transparent);
+  background:
+    linear-gradient(
+      90deg,
+      var(--dense),
+      color-mix(in srgb, var(--ink) 90%, transparent) max(34%, calc(50% - 164px)),
+      transparent 51%
+    ),
+    linear-gradient(0deg, color-mix(in srgb, var(--ink) 87%, transparent), transparent 24%);
+}
+#root .product-story .screen::before {
+  z-index: 2;
+  --hatch: color-mix(in srgb, var(--line-200) 34%, transparent);
+  background:
+    linear-gradient(90deg, var(--hatch) 1px, transparent 1px),
+    linear-gradient(var(--hatch) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: linear-gradient(to right, currentColor, transparent 48%);
+}
+#root .product-story .frame {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  align-items: center;
+  min-height: clamp(596px, 76svh, 860px);
+  padding-block: 60px;
+}
+#root .product-story .copy {
+  position: relative;
+  z-index: 2;
+  padding-bottom: 18px;
+}
+#root .product-story .brand {
+  gap: 14px;
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-title);
+  margin-bottom: 24px;
+}
+#root .product-story .brand small,
+#root .product-story .receipt {
+  font: 500 12px/1.35 var(--font-mono);
+  letter-spacing: 0.045em;
+  color: var(--signal);
+}
+#root .product-story h1 {
+  font-size: clamp(36px, 4.03vw, 56px);
+  line-height: 1.07;
+  letter-spacing: -0.046em;
+  font-weight: 600;
+  text-wrap: balance;
+}
+#root .product-story h1 em {
+  font-style: normal;
+  color: var(--accent-text);
+}
+#root .product-story .copy p {
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--text-200);
+}
+#root .product-story .copy p {
+  margin-top: 22px;
+  max-width: min(43ch, 93%);
+  color: color-mix(in srgb, var(--text-100) 43%, var(--text-200));
+  text-wrap: pretty;
+}
+#root .product-story .actions {
+  margin-top: 30px;
+  gap: 12px;
+}
+#root .product-story .actions [data-variant] {
+  min-height: 48px;
+  font-size: 15px;
+  padding-inline: 20px;
+  gap: 14px;
+  border-radius: 0;
+  box-shadow: none;
+}
+#root .product-story .actions a[data-variant='primary'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
+}
+#root .product-story .actions a[data-variant='primary']:hover {
+  background: var(--accent-hover);
+}
+#root .product-story .actions span {
+  font-size: 18px;
+}
+#root .product-story .anchor {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 11.7/6.4;
+}
+#root .product-story .sequence {
+  position: relative;
+}
+#root .product-story .poster {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+#root .product-story .screen:has(canvas) ~ .frame .poster {
+  visibility: hidden;
+}
+#root .product-story figcaption {
+  position: absolute;
+  inset: auto 0 -82px;
+  display: flex;
+  justify-content: center;
+}
+#root .product-story figcaption:has(.fallback) {
+  position: relative;
+  bottom: auto;
+  margin-top: 8px;
+}
+#root .product-story .dialogue,
+#root .product-story .fallback {
+  background: var(--bg-glass);
+  border: 1px solid var(--line-200);
+  border-inline-start: 3px solid var(--signal-node);
+  box-shadow: var(--shadow-lift);
+  backdrop-filter: blur(14px);
+  padding: 15px 22px;
+  width: min(100%, 495px);
+}
+#root .product-story .receipt {
+  gap: 22px;
+  text-wrap: balance;
+  letter-spacing: 0.01em;
+  color: var(--text-200);
+}
+#root .product-story .line {
+  gap: 13px;
+  font-size: 16px;
+  line-height: 1.4;
+  margin-top: 8px;
+  letter-spacing: -0.014em;
+}
+#root .product-story .line strong {
+  color: var(--signal);
+  letter-spacing: 0;
+}
+#root .product-story .line strong[data-voice='Codex'] {
+  color: var(--accent-text);
+}
+#root .product-story .line strong[data-voice='Room'] {
+  color: var(--text-200);
+}
+@media (min-width: 1800px) and (min-height: 835px) {
+  #root .product-story .frame {
+    grid-template-columns: 42% 63%;
+  }
+  #root .product-story .screen::after {
+    background: linear-gradient(
+      90deg,
+      var(--dense) 0%,
+      color-mix(in srgb, var(--ink) 89%, transparent) calc(50% - 230px),
+      transparent 50%
+    );
+  }
+}
+@media (max-width: 1090px) {
+  #root .product-story .frame {
+    grid-template-columns: 45% 55%;
+  }
+  #root .product-story .actions [data-variant] {
+    font-size: 14px;
+    gap: 8px;
+    padding-inline: 14px;
+  }
+  #root .product-story .copy p {
+    font-size: 16px;
+  }
+  #root .product-story .dialogue,
+  #root .product-story .fallback {
+    padding: 14px;
+  }
+  #root .product-story .line {
+    font-size: 15px;
+    gap: 9px;
+  }
+  #root .product-story .receipt {
+    gap: 12px;
+  }
+  #root .product-story .brand {
+    font-size: 23px;
+  }
+}
+@media (max-width: 900px) {
+  #root .product-story .frame {
+    min-height: 560px;
+  }
+  #root .product-story h1 {
+    font-size: 3.95vw;
+  }
+  #root .product-story .copy p {
+    font-size: 15px;
+  }
+  #root .product-story .dialogue {
+    padding: 12px;
+    min-height: 99px;
+  }
+  #root .product-story .receipt {
+    font-size: 11px;
+  }
+  #root .product-story .line {
+    align-items: baseline;
+  }
+  #root .product-story figcaption {
+    bottom: -110px;
+  }
+}
+@media (max-width: 790px) {
+  #root .product-story .frame {
+    grid-template-columns: 1fr;
+  }
+  #root .product-story .frame {
+    padding: 32px 0;
+    gap: clamp(44px, 10vw, 75px);
+    justify-items: center;
+  }
+  #root .product-story .copy {
+    width: min(100%, 560px);
+    padding: 0;
+    text-align: center;
+  }
+  #root .product-story .brand,
+  #root .product-story .actions {
+    justify-content: center;
+  }
+  #root .product-story .brand {
+    margin-bottom: 15px;
+    font-size: 22px;
+  }
+  #root .product-story .brand img {
+    width: 59px;
+    height: auto;
+  }
+  #root .product-story h1 {
+    font-size: clamp(28px, 8.55vw, 46px);
+  }
+  #root .product-story .copy p {
+    margin: 14px auto 0;
+    max-width: 44ch;
+    text-wrap: balance;
+  }
+  #root .product-story .actions {
+    margin-top: 18px;
+  }
+  #root .product-story .actions [data-variant] {
+    min-height: 44px;
+  }
+  #root .product-story .sequence {
+    width: min(100%, 600px);
+  }
+  #root .product-story figcaption {
+    position: relative;
+    bottom: auto;
+    margin-top: 6px;
+  }
+  #root .product-story .dialogue {
+    min-height: 0;
+  }
+  #root .product-story .screen::after {
+    background:
+      linear-gradient(
+        180deg,
+        var(--bg-000) 0px,
+        color-mix(in srgb, var(--bg-000) 92%, transparent) 240px,
+        transparent 395px
+      ),
+      linear-gradient(0deg, var(--bg-000), transparent 21%);
+  }
+  #root .product-story .screen::before {
+    mask-image: linear-gradient(currentColor, transparent 330px);
+  }
+}
+@media (max-width: 540px) {
+  #root .product-story .frame {
+    padding-block: 24px;
+    gap: 59px;
+  }
+  #root .product-story .copy p {
+    max-width: 37ch;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  #root .product-story .line {
+    font-size: 14px;
+  }
+  #root .product-story .dialogue {
+    min-height: 95px;
+  }
+  #root .product-story .actions [data-variant] {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+  #root .product-story .receipt {
+    font-size: 10px;
+    gap: 7px;
+  }
+}
+@media (max-width: 369px) {
+  #root .product-story .actions {
+    gap: 8px;
+  }
+  #root .product-story .actions [data-variant] {
+    padding-inline: 10px;
+  }
+  #root .product-story .frame {
+    gap: 50px;
+  }
+  #root .product-story .dialogue {
+    padding: 10px;
+  }
+  #root .product-story .receipt {
+    font-size: 9px;
+  }
+}
+#root .product-story .actions button[data-variant] {
+  background: var(--bg-glass);
+  color: var(--text-100);
+}
+#root .product-story .actions button[data-variant]:hover {
+  background: var(--bg-300);
+}
+#root .product-story [role='status'] {
+  color: var(--signal);
+  font-size: 14px;
+  margin-top: 10px;
+}
+.product-story .product-demo {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 0;
+  background: color-mix(in srgb, var(--bg-000) 72%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    opacity 420ms ease,
+    visibility 0s 720ms;
+  outline: none;
+}
+.product-story .demo-film {
+  width: min(96%, 1320px, calc((100cqh - 90px) * 16 / 9));
+  transform: translate(24%, 4%) scale(0.47);
+  opacity: 0;
+  transition:
+    transform var(--travel),
+    opacity 420ms ease;
+}
+.product-story .demo-film video {
+  width: 100%;
+  height: auto;
+  display: block;
+  aspect-ratio: 16/9;
+  pointer-events: none;
+  box-shadow: var(--shadow-lift);
+}
+.product-story .demo-actions {
+  min-height: 48px;
+  display: flex;
+  gap: var(--space-3);
+}
+.product-story .demo-actions button {
+  animation: demo-arrive 280ms ease-out both;
+}
+@keyframes demo-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.product-story .demo-caption {
+  display: none;
+}
+.product-story .product-demo {
+  container-type: size;
+}
+.product-story[data-demo='true'] .product-demo {
+  visibility: visible;
+  pointer-events: auto;
+  opacity: 1;
+  transition-delay: 0s;
+}
+.product-story[data-demo='true'] .demo-film {
+  transform: none;
+  opacity: 1;
+}
+.product-story[data-demo='true'] .frame {
+  pointer-events: none;
+}
+.product-story[data-demo='true'] .copy {
+  transform: translateX(-14%);
+  opacity: 0;
+}
+.product-story[data-demo='true'] .sequence {
+  opacity: 0;
+}
+.product-story[data-demo='true'] .screen canvas {
+  transform-origin: 74% 52%;
+  transform: scale(1.16);
+}
+@media (max-width: 1090px) {
+  #root .product-story .actions {
+    gap: 8px;
+  }
+  #root .product-story .actions > a:last-child {
+    font-size: 14px;
+  }
+}
+@media (max-width: 900px) {
+  #root .product-story .actions > a:last-child {
+    font-size: 13px;
+  }
+  .product-story .demo-caption {
+    display: grid;
+    background: var(--bg-glass);
+    border: 1px solid var(--line-200);
+    padding: 14px 16px;
+    line-height: 1.5;
+  }
+  .product-story .demo-caption > span {
+    grid-area: 1 / 1;
+  }
+  .product-story .demo-caption [data-current='false'] {
+    visibility: hidden;
+  }
+  .product-story .demo-caption strong {
+    display: block;
+    color: var(--accent-text);
+  }
+  .product-story .demo-film {
+    width: min(96%, calc((100cqh - 212px) * 16 / 9));
+  }
+}
+@media (max-width: 790px) {
+  .product-story .demo-film {
+    transform: translateY(34%) scale(0.6);
+  }
+  .product-story[data-demo='true'] .screen canvas {
+    transform-origin: 50% 74%;
+  }
+}
+@media (max-width: 540px) {
+  #root .product-story .actions > a:last-child {
+    padding-inline: 0;
+  }
+  #root .product-story .actions button[data-variant] {
+    padding-inline: 10px;
+    gap: 5px;
+  }
+  #root .product-story .actions a[data-variant] {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  #root .product-story .actions {
+    gap: 4px 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .product-story *,
+  .product-story .demo-actions button {
+    animation: none;
+    transition: none;
+  }
+}
+#root .product-story .demo-actions button[data-variant='secondary'] {
+  color: var(--text-100);
+  background: var(--bg-100);
+  border-color: var(--line-300);
+}
+#root .product-story .demo-actions button[data-variant='secondary']:hover {
+  background: var(--bg-300);
+  border-color: var(--accent-text);
+}
+@media (min-width: 791px) and (max-width: 1199px) {
+  #root .product-story .actions [data-variant] {
+    padding-inline: 12px;
+    gap: 7px;
+    font-size: 14px;
+  }
+  #root .product-story .actions {
+    gap: 7px;
+  }
+  #root .product-story .actions > a:last-child {
+    font-size: 13px;
+  }
+}
+.product-story {
+  --product-gutter: clamp(16px, 5vw, 80px);
+}
+#root .product-story .brand img {
+  flex: none;
+  object-fit: contain;
+}
+#root .product-story .brand span {
+  line-height: 1.12;
+  text-wrap: balance;
+}
+#root .product-story .receipt {
+  color: var(--text-200);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+}
+#root .product-story .line {
+  align-items: baseline;
+}
+#root .product-story .line strong {
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  #root .product-story .brand {
+    font-size: 20px;
+    gap: 9px;
+  }
+  #root .product-story .brand img {
+    width: 54px;
+    height: 46px;
+  }
+  #root .product-story .demo-caption {
+    font-size: 15px;
+    text-align: start;
+  }
+}
+@media (max-width: 540px) {
+  #root .product-story .brand {
+    font-size: 18px;
+  }
+  #root .product-story .brand small {
+    font-size: 11px;
+  }
+  #root .product-story .line {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  #root .product-story .line span {
+    width: 100%;
+  }
+  #root .product-story .dialogue {
+    min-height: 126px;
+  }
+  #root .product-story .demo-actions button {
+    padding-inline: 14px;
+  }
+}
+#root .product-story :is(a, button):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

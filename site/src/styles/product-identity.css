@@ -1,67 +1,110 @@
-#root header:has(nav[aria-label="Primary"]) a[href="/"]:not(nav a) {
-  --product-mark: url("/identity/mark.svg");
+#root header:has(nav[aria-label='Primary']) a[href='/']:not(nav a) {
+  --product-mark: url('/identity/mark.svg');
   --product-mark-size: 28px;
 }
 
-#root header:has(nav[aria-label="Primary"]) a[href="/"]:not(nav a)::before {
+#root header:has(nav[aria-label='Primary']) a[href='/']:not(nav a)::before {
   mask: none;
   transform: none;
 }
 
-#root :is(.spi-hero .eyebrow, div:has(+ #hero-heading)) {
-  font: var(--weight-semibold) clamp(18px, 2vw, 28px)/1.1 var(--font-display);
-  text-transform: none;
-  letter-spacing: var(--tracking-title);
-  color: var(--text-100);
-  flex-wrap: wrap;
-}
-
-#root :is(.spi-hero .eyebrow, div:has(+ #hero-heading)) > span:first-child {
-  width: clamp(56px, 6vw, 82px);
-  aspect-ratio: 5 / 4;
-  font-size: 0;
-  background: url("/identity/logo.svg") center/contain no-repeat;
-}
-
-#root :is(.spi-hero .eyebrow, div:has(+ #hero-heading)) > b {
-  font: var(--weight-medium) var(--font-size-label)/1 var(--font-mono);
-  letter-spacing: normal;
-}
-
-#root :is(section,figure):has(> .identity-host .product-views[data-demo="true"]) {
+/* The full-width scene shares the site's header, tokens and installer. */
+#root section:has(> .product-mount) {
+  display: block;
   padding: 0;
-  min-width: 0;
-  border: none;
-  background: none;
-  box-shadow: none;
+  min-height: 0;
+  background: var(--bg-000);
+  --product-gutter: clamp(22px, 5vw, 80px);
 }
-
-#root :is(section,figure):has(> .identity-host .product-views[data-demo="true"]) > :not(.identity-host),
-#root .product-views [hidden] {
+#root .product-mount + div {
+  padding: 56px 0;
+  width: min(var(--max), 100% - 2 * var(--product-gutter));
+  align-items: start;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--space-8) 0;
+}
+#root div:has(> .product-setup) {
+  display: contents;
+}
+#root div:has(> .product-setup) > :is(div:first-child, #hero-heading) {
   display: none;
 }
-
-.product-switch {
-  display: flex;
-  gap: var(--space-4);
-  justify-content: center;
-  margin-bottom: var(--space-3);
+#root .product-setup {
+  padding: 10px 40px 0 0;
 }
-
-#root .product-switch button {
-  border: 0;
-  border-bottom: 2px solid transparent;
+.product-setup h2 {
   margin: 0;
-  min-height: var(--size-touch);
-  background: transparent;
-  color: var(--text-200);
-  cursor: pointer;
-  font: var(--weight-medium) var(--font-size-small)/1.25 var(--font-sans);
-  padding-inline: var(--space-2);
+  font-size: clamp(28px, 3vw, 40px);
+  letter-spacing: var(--tracking-title);
+  line-height: 1.16;
 }
-
-#root .product-switch button:hover { color: var(--accent-text); }
-#root .product-switch button[aria-pressed="true"] {
-  color: var(--text-100);
-  border-color: var(--signal);
+.product-setup p {
+  margin: 14px 0 18px;
+  font-size: 17px;
+  line-height: 1.6;
+  max-width: 34ch;
+  color: var(--text-200);
+}
+.product-setup a {
+  color: var(--accent-text);
+}
+#root .product-setup + p {
+  grid-area: 2 / 1;
+  padding-right: var(--space-7);
+}
+#root .product-setup ~ div:last-child {
+  grid-area: 3 / 1;
+  padding-right: var(--space-5);
+}
+#root .product-mount + div > [aria-label='Explore capabilities'] {
+  grid-area: 2 / 2 / 4 / 3;
+  min-width: 0;
+}
+#root .product-mount + div [role='tab'] {
+  min-height: var(--size-touch);
+}
+@media (max-width: 900px) {
+  #root section:has(> .product-mount) {
+    --product-gutter: 24px;
+  }
+}
+@media (max-width: 790px) {
+  #root .product-mount + div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding-block: 32px;
+  }
+  #root .product-setup {
+    padding: 0;
+  }
+  #root .product-setup p {
+    margin: 8px 0;
+  }
+  #root .product-setup + p,
+  #root .product-setup ~ div:last-child,
+  #root .product-mount + div > [aria-label='Explore capabilities'] {
+    grid-area: auto;
+    padding-right: 0;
+  }
+}
+@media (max-width: 540px) {
+  #root section:has(> .product-mount) {
+    --product-gutter: 16px;
+  }
+  #root .product-mount + div [role='tab'] {
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 420px) {
+  #root [role='tablist'][aria-label='Target harness'] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #root [aria-label='Target harness'] [role='tab'] {
+    padding-inline: 4px;
+    white-space: normal;
+    text-wrap: balance;
+    justify-content: center;
+  }
 }

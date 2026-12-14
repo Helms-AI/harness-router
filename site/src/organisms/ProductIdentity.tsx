@@ -1,69 +1,80 @@
-import { createElement, useLayoutEffect, useState, type ReactElement } from 'react';
+import { useLayoutEffect, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
+import { StoryHero } from '../hero/StoryHero';
+import { product } from '../hero/content';
 import '../styles/product-identity.css';
 
-export interface ProductArtwork {
-  readonly slug: string;
-  readonly description: string;
+interface Slots {
+  readonly story: HTMLElement;
+  readonly install: HTMLElement;
 }
 
-interface Mount {
-  readonly host: HTMLElement;
-  readonly alternate: string;
+interface IdentityProps {
+  readonly tag: string;
 }
 
-// The stock template exposes an accessible explorer, but no React slot for a
-// second view. Keep its children, state and handlers intact on both routes.
-function useProductMount(): Mount | null {
-  const [mount, show] = useState<Mount | null>(null);
+// The shared template owns its installer and capabilities. Leave both in place
+// while the docs router exchanges the contents of the main landmark.
+export function ProductIdentity({ tag }: IdentityProps): ReactElement | null {
+  const [slots, setSlots] = useState<Slots | null>(null);
   useLayoutEffect(() => {
     const main = document.getElementById('main-content');
     if (!main) return;
-    let host: HTMLElement | undefined;
-    const refresh = (): void => {
-      if (host?.isConnected) return;
-      const region = main.querySelector<HTMLElement>(
-        'section[aria-labelledby="hero-heading"] [aria-label="Explore capabilities"], .spi-hero figure.flow',
-      );
-      if (!region) {
-        if (host) show(null);
-        host = undefined;
+    let active: Slots | undefined;
+    function detach(): void {
+      active?.story.remove();
+      active?.install.remove();
+      active = undefined;
+    }
+    function refresh(): void {
+      if (active?.story.isConnected) return;
+      detach();
+      const heading = document.getElementById('hero-heading');
+      const band = heading?.closest('section');
+      if (!band) {
+        setSlots(null);
         return;
       }
-      host = document.createElement('div');
-      host.className = 'identity-host';
-      region.prepend(host);
-      show({ host, alternate: region.matches('figure') ? 'Provider diagram' : 'Capabilities' });
-    };
+      const story = document.createElement('div');
+      story.className = 'product-mount';
+      const install = document.createElement('div');
+      install.className = 'product-setup';
+      band.prepend(story);
+      heading!.after(install);
+      active = { story, install };
+      setSlots(active);
+    }
     refresh();
     const observer = new MutationObserver(refresh);
     observer.observe(main, { childList: true });
     return () => {
       observer.disconnect();
-      host?.remove();
+      detach();
     };
   }, []);
-  return mount;
-}
-
-function Views({ artwork, alternate }: { readonly artwork: ProductArtwork; readonly alternate: string }): ReactElement {
-  const [demo, setDemo] = useState(true);
+  useLayoutEffect(() => {
+    if (!slots || location.hash !== '#install') return;
+    const target = slots.install.querySelector<HTMLElement>('#install')!;
+    const frame = requestAnimationFrame(() => {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ behavior: 'instant', block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [slots]);
+  if (!slots) return null;
   return (
-    <div className="product-views" data-demo={demo}>
-      <div className="product-switch" role="group" aria-label="Product views">
-        <button type="button" aria-pressed={demo} onClick={() => setDemo(true)}>Product demo</button>
-        <button type="button" aria-pressed={!demo} onClick={() => setDemo(false)}>{alternate}</button>
-      </div>
-      <div hidden={!demo}>
-        {createElement('helms-product-hero', { 'data-product': artwork.slug },
-          <img src={'/identity/' + artwork.slug + '.webp'} alt={artwork.description} width={1536} height={896} />,
-        )}
-      </div>
-    </div>
+    <>
+      {createPortal(<StoryHero tag={tag} />, slots.story)}
+      {createPortal(
+        <>
+          <h2 id="install" tabIndex={-1}>Install {product.name}</h2>
+          <p>Choose your harness and copy the request to get started.</p>
+          <a href="#quickstart">
+            Quickstart guide <span aria-hidden="true">↗</span>
+          </a>
+        </>,
+        slots.install,
+      )}
+    </>
   );
-}
-
-export function ProductIdentity(artwork: ProductArtwork): ReactElement | null {
-  const mount = useProductMount();
-  return mount ? createPortal(<Views artwork={artwork} alternate={mount.alternate} />, mount.host) : null;
 }
