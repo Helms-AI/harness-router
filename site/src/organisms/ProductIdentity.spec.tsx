@@ -1,28 +1,77 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { StrictMode, type ReactElement } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { product } from '../hero/content';
 import { ProductIdentity } from './ProductIdentity';
 
+function page(home: boolean): ReactElement {
+  return (
+    <StrictMode>
+      <main id="main-content">
+        {home ? (
+          <section aria-labelledby="hero-heading">
+            <div>
+              <h1 id="hero-heading">Product</h1>
+              <input aria-label="Installer" defaultValue="Test" />
+            </div>
+          </section>
+        ) : <article>Documentation</article>}
+      </main>
+      <ProductIdentity tag="v1.2.3" />
+    </StrictMode>
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  window.history.replaceState(null, '', '/');
+});
+
 describe('Product identity', () => {
-  it('preserves the original view and remounts once after visiting documentation', async () => {
-    function page(home: boolean): React.JSX.Element {
-      return <>
-        <main id="main-content">
-          {home ? <section aria-labelledby="hero-heading"><section aria-label="Explore capabilities">
-            <input aria-label="Example" defaultValue="Example" />
-          </section></section> : <article>Documentation</article>}
-        </main>
-        <ProductIdentity slug="sample" description="An interactive example" />
-      </>;
-    }
-    const { rerender, container } = render(page(true));
-    const example = screen.getByLabelText('Example');
-    fireEvent.change(example, { target: { value: 'Saved state' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Capabilities' }));
-    expect(screen.getByRole('button', { name: 'Product demo' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByLabelText('Example')).toHaveValue('Saved state');
-    rerender(page(false));
-    expect(container.querySelector('helms-product-hero')).toBeNull();
+  it('waits for a homepage on direct visits to the docs and ignores other updates', async () => {
+    const { container, rerender } = render(page(false));
+    expect(container.querySelector('.product-story')).toBeNull();
     rerender(page(true));
-    await waitFor(() => expect(container.querySelectorAll('helms-product-hero')).toHaveLength(1));
+    const watch = await screen.findByRole('button', { name: 'Watch demo' });
+    const extra = document.createElement('aside');
+    container.querySelector('main')!.append(extra);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Watch demo' })).toBe(watch));
+    expect(container.querySelectorAll('.product-mount')).toHaveLength(1);
+    rerender(page(false));
+    await waitFor(() => expect(container.querySelector('.product-story')).toBeNull());
+    expect(screen.getByRole('article')).toHaveTextContent('Documentation');
+  });
+
+  it('ignores layouts without a main landmark', () => {
+    const { container } = render(<ProductIdentity tag="v1" />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('keeps installer state through the demo and restores one scene after visiting docs', async () => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    const { rerender, container } = render(page(true));
+    const example = screen.getByLabelText('Installer');
+    fireEvent.change(example, { target: { value: 'Saved state' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Watch demo' }));
+    await waitFor(() => expect(container.querySelector('.product-demo')).toHaveFocus());
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByLabelText('Installer')).toHaveValue('Saved state');
+    rerender(page(false));
+    expect(container.querySelector('.product-story')).toBeNull();
+    rerender(page(true));
+    await waitFor(() => expect(container.querySelectorAll('.product-story')).toHaveLength(1));
+    expect(container.querySelectorAll('#install')).toHaveLength(1);
+  });
+
+  it('places the installer below the header on a direct fragment link', async () => {
+    window.history.replaceState(null, '', '/#install');
+    render(page(true));
+    const install = screen.getByRole('heading', { name: 'Install ' + product.name });
+    const scroll = vi.fn();
+    install.scrollIntoView = scroll;
+    await waitFor(() => expect(scroll).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' }));
+    expect(install).toHaveFocus();
   });
 });
