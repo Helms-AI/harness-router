@@ -1,0 +1,2668 @@
+{
+  "specVersion": "1.0.0",
+  "service": {
+    "name": "harness-router",
+    "toolPrefix": "harness_router",
+    "version": "0.3.1",
+    "description": "Route models by workspace, supervise native coding sessions, and stream Claude Code, Codex, and Gemini fan-outs."
+  },
+  "operations": [
+    {
+      "id": "config.get",
+      "cli": {
+        "path": [
+          "config",
+          "get"
+        ],
+        "summary": "Read effective work types, candidate models, decision policy and revision for the selected scope."
+      },
+      "mcp": {
+        "name": "get_config",
+        "title": "Get Config",
+        "description": "Read effective work types, candidate models, decision policy and revision for the selected scope."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "scope": {
+            "description": "Defaults to global. Workspace means this server's launch directory.",
+            "enum": [
+              "global",
+              "workspace"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "config.preview",
+      "cli": {
+        "path": [
+          "config",
+          "preview"
+        ],
+        "summary": "Validate one proposed configuration change against its base revision and show its impact. This uses local configuration only."
+      },
+      "mcp": {
+        "name": "preview_changes",
+        "title": "Preview Changes",
+        "description": "Validate one proposed configuration change against its base revision and show its impact. This uses local configuration only."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "description": "Provide the base revision and proposed changes. The CLI validates all references and applies the final policy atomically.",
+        "properties": {
+          "decision_policy": {
+            "additionalProperties": false,
+            "properties": {
+              "decision_models": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "enum": [
+                        "saved",
+                        "local",
+                        "subq",
+                        "systemone"
+                      ],
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "provider"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 16,
+                "minItems": 1,
+                "type": "array"
+              },
+              "decision_timeout_ms": {
+                "maximum": 120000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "min_confidence": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              "work_type_margin": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "decision_models",
+              "min_confidence",
+              "decision_timeout_ms"
+            ],
+            "type": "object"
+          },
+          "reset_work_types": {
+            "const": true,
+            "type": "boolean"
+          },
+          "revision": {
+            "description": "Revision from a fresh configuration snapshot.",
+            "type": "string"
+          },
+          "rules": {
+            "description": "Full ordered replacement of the visible rules. An empty list clears them.",
+            "items": {
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "properties": {
+                    "harness": {
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "harness"
+                  ]
+                },
+                {
+                  "properties": {
+                    "workspace": {
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "workspace"
+                  ]
+                },
+                {
+                  "properties": {
+                    "keywords": {
+                      "minItems": 1
+                    }
+                  },
+                  "required": [
+                    "keywords"
+                  ]
+                }
+              ],
+              "description": "At least one nonempty selector is required. Harness, workspace and keywords are ANDed. Keywords are alternatives. The first enabled match wins. String limits are UTF-8 bytes.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "harness": {
+                  "description": "Exact harness ID. An empty string matches all harnesses.",
+                  "maxLength": 96,
+                  "type": "string",
+                  "x-maxBytes": 96
+                },
+                "id": {
+                  "description": "Stable ID returned by get. Preserve it on rename.",
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maxBytes": 64
+                },
+                "keywords": {
+                  "items": {
+                    "description": "A trimmed, case-insensitive literal phrase in the latest human message.",
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string",
+                    "x-maxBytes": 128
+                  },
+                  "maxItems": 32,
+                  "type": "array"
+                },
+                "name": {
+                  "description": "Trimmed name, unique without regard to case.",
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maxBytes": 80
+                },
+                "target": {
+                  "description": "Configured model, tier or work-type ID from get.targets.",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maxBytes": 256
+                },
+                "workspace": {
+                  "description": "Use . or $cwd for the invoking canonical directory and its subtree. The exact invoking directory is also accepted. An empty string matches every workspace.",
+                  "maxLength": 4096,
+                  "type": "string",
+                  "x-maxBytes": 4096
+                }
+              },
+              "required": [
+                "name",
+                "enabled",
+                "target"
+              ],
+              "type": "object"
+            },
+            "maxItems": 128,
+            "type": "array"
+          },
+          "scope": {
+            "description": "Defaults to global. Workspace means this server's launch directory.",
+            "enum": [
+              "global",
+              "workspace"
+            ],
+            "type": "string"
+          },
+          "work_types": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "candidates": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "model": {
+                        "type": "string"
+                      },
+                      "preference": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "model"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                },
+                "capability": {
+                  "enum": [
+                    "text.generate",
+                    "image.generate"
+                  ],
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "negative_examples": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                },
+                "positive_examples": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "capability",
+                "enabled",
+                "candidates"
+              ],
+              "type": "object"
+            },
+            "maxItems": 32,
+            "type": "array"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "config.apply",
+      "cli": {
+        "path": [
+          "config",
+          "apply"
+        ],
+        "summary": "Apply one reviewed work-type or decision-policy change against its base revision. A decision-policy update may probe its configured providers."
+      },
+      "mcp": {
+        "name": "apply_changes",
+        "title": "Apply Changes",
+        "description": "Apply one reviewed work-type or decision-policy change against its base revision. A decision-policy update may probe its configured providers."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "description": "Provide the base revision and proposed changes. The CLI validates all references and applies the final policy atomically.",
+        "properties": {
+          "decision_policy": {
+            "additionalProperties": false,
+            "properties": {
+              "decision_models": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "enum": [
+                        "saved",
+                        "local",
+                        "subq",
+                        "systemone"
+                      ],
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "provider"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 16,
+                "minItems": 1,
+                "type": "array"
+              },
+              "decision_timeout_ms": {
+                "maximum": 120000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "min_confidence": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              "work_type_margin": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "decision_models",
+              "min_confidence",
+              "decision_timeout_ms"
+            ],
+            "type": "object"
+          },
+          "reset_work_types": {
+            "const": true,
+            "type": "boolean"
+          },
+          "revision": {
+            "description": "Revision from a fresh configuration snapshot.",
+            "type": "string"
+          },
+          "rules": {
+            "description": "Full ordered replacement of the visible rules. An empty list clears them.",
+            "items": {
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "properties": {
+                    "harness": {
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "harness"
+                  ]
+                },
+                {
+                  "properties": {
+                    "workspace": {
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "workspace"
+                  ]
+                },
+                {
+                  "properties": {
+                    "keywords": {
+                      "minItems": 1
+                    }
+                  },
+                  "required": [
+                    "keywords"
+                  ]
+                }
+              ],
+              "description": "At least one nonempty selector is required. Harness, workspace and keywords are ANDed. Keywords are alternatives. The first enabled match wins. String limits are UTF-8 bytes.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "harness": {
+                  "description": "Exact harness ID. An empty string matches all harnesses.",
+                  "maxLength": 96,
+                  "type": "string",
+                  "x-maxBytes": 96
+                },
+                "id": {
+                  "description": "Stable ID returned by get. Preserve it on rename.",
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maxBytes": 64
+                },
+                "keywords": {
+                  "items": {
+                    "description": "A trimmed, case-insensitive literal phrase in the latest human message.",
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string",
+                    "x-maxBytes": 128
+                  },
+                  "maxItems": 32,
+                  "type": "array"
+                },
+                "name": {
+                  "description": "Trimmed name, unique without regard to case.",
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maxBytes": 80
+                },
+                "target": {
+                  "description": "Configured model, tier or work-type ID from get.targets.",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maxBytes": 256
+                },
+                "workspace": {
+                  "description": "Use . or $cwd for the invoking canonical directory and its subtree. The exact invoking directory is also accepted. An empty string matches every workspace.",
+                  "maxLength": 4096,
+                  "type": "string",
+                  "x-maxBytes": 4096
+                }
+              },
+              "required": [
+                "name",
+                "enabled",
+                "target"
+              ],
+              "type": "object"
+            },
+            "maxItems": 128,
+            "type": "array"
+          },
+          "scope": {
+            "description": "Defaults to global. Workspace means this server's launch directory.",
+            "enum": [
+              "global",
+              "workspace"
+            ],
+            "type": "string"
+          },
+          "work_types": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "candidates": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "model": {
+                        "type": "string"
+                      },
+                      "preference": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "model"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                },
+                "capability": {
+                  "enum": [
+                    "text.generate",
+                    "image.generate"
+                  ],
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "negative_examples": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                },
+                "positive_examples": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "capability",
+                "enabled",
+                "candidates"
+              ],
+              "type": "object"
+            },
+            "maxItems": 32,
+            "type": "array"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "config.try",
+      "cli": {
+        "path": [
+          "config",
+          "try"
+        ],
+        "summary": "Try a sample prompt against the saved configuration or draft work types. An eligible remote decision provider may receive the prompt. Generation and image jobs are disabled."
+      },
+      "mcp": {
+        "name": "try_prompt",
+        "title": "Try Prompt",
+        "description": "Try a sample prompt against the saved configuration or draft work types. An eligible remote decision provider may receive the prompt. Generation and image jobs are disabled."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "description": "A draft work_types array requires its base revision.",
+        "properties": {
+          "harness": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "revision": {
+            "description": "Revision from a fresh configuration snapshot.",
+            "type": "string"
+          },
+          "scope": {
+            "description": "Defaults to global. Workspace means this server's launch directory.",
+            "enum": [
+              "global",
+              "workspace"
+            ],
+            "type": "string"
+          },
+          "work_types": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "candidates": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "model": {
+                        "type": "string"
+                      },
+                      "preference": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "model"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                },
+                "capability": {
+                  "enum": [
+                    "text.generate",
+                    "image.generate"
+                  ],
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "negative_examples": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                },
+                "positive_examples": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 8,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "capability",
+                "enabled",
+                "candidates"
+              ],
+              "type": "object"
+            },
+            "maxItems": 32,
+            "type": "array"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "config.verify",
+      "cli": {
+        "path": [
+          "config",
+          "verify"
+        ],
+        "summary": "Verify a proposed global decision policy using synthetic requests against its selected providers. Credentials are supplied by the local router."
+      },
+      "mcp": {
+        "name": "verify_decision_model",
+        "title": "Verify Decision Model",
+        "description": "Verify a proposed global decision policy using synthetic requests against its selected providers. Credentials are supplied by the local router."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_policy": {
+            "additionalProperties": false,
+            "properties": {
+              "decision_models": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "model": {
+                      "type": "string"
+                    },
+                    "provider": {
+                      "enum": [
+                        "saved",
+                        "local",
+                        "subq",
+                        "systemone"
+                      ],
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "provider"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 16,
+                "minItems": 1,
+                "type": "array"
+              },
+              "decision_timeout_ms": {
+                "maximum": 120000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "min_confidence": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              "work_type_margin": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "decision_models",
+              "min_confidence",
+              "decision_timeout_ms"
+            ],
+            "type": "object"
+          },
+          "revision": {
+            "description": "Revision from a fresh configuration snapshot.",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "global"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "decision_policy"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "rules.get",
+      "cli": {
+        "path": [
+          "rules",
+          "get"
+        ],
+        "summary": "Read the ordered routing rules visible to this scope, their targets and base revision."
+      },
+      "mcp": {
+        "name": "get_rules",
+        "title": "Get Rules",
+        "description": "Read the ordered routing rules visible to this scope, their targets and base revision."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "scope": {
+            "description": "Global by default. Workspace refers to the current canonical directory.",
+            "enum": [
+              "global",
+              "workspace"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "rules.schema",
+      "cli": {
+        "path": [
+          "rules",
+          "schema"
+        ],
+        "summary": "Read the CLI schema for routing-rule commands and the supported selectors."
+      },
+      "mcp": {
+        "name": "rule_schema",
+        "title": "Rule Schema",
+        "description": "Read the CLI schema for routing-rule commands and the supported selectors."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "rules.preview",
+      "cli": {
+        "path": [
+          "rules",
+          "preview"
+        ],
+        "summary": "Validate an ordered rule draft and optionally try a sample prompt deterministically, with no provider request."
+      },
+      "mcp": {
+        "name": "preview_rules",
+        "title": "Preview Rules",
+        "description": "Validate an ordered rule draft and optionally try a sample prompt deterministically, with no provider request."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "dependentRequired": {
+          "harness": [
+            "prompt"
+          ]
+        },
+        "properties": {
+          "harness": {
+            "description": "Optional harness ID for the sample prompt.",
+            "maxLength": 96,
+            "minLength": 1,
+            "type": "string",
+            "x-maxBytes": 96
+          },
+          "prompt": {
+            "description": "Optional sample prompt for a deterministic preview. No model is called.",
+            "maxLength": 65536,
+            "minLength": 1,
+            "type": "string",
+            "x-maxBytes": 65536
+          },
+          "revision": {
+            "description": "Exact revision returned by get.",
+            "pattern": "^([a-f0-9]{64}|unconfigured)$",
+            "type": "string"
+          },
+          "rules": {
+            "description": "Full ordered replacement of the visible rules. An empty list clears them.",
+            "items": {
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "properties": {
+                    "harness": {
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "harness"
+                  ]
+                },
+                {
+                  "properties": {
+                    "workspace": {
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "workspace"
+                  ]
+                },
+                {
+                  "properties": {
+                    "keywords": {
+                      "minItems": 1
+                    }
+                  },
+                  "required": [
+                    "keywords"
+                  ]
+                }
+              ],
+              "description": "At least one nonempty selector is required. Harness, workspace and keywords are ANDed. Keywords are alternatives. The first enabled match wins. String limits are UTF-8 bytes.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "harness": {
+                  "description": "Exact harness ID. An empty string matches all harnesses.",
+                  "maxLength": 96,
+                  "type": "string",
+                  "x-maxBytes": 96
+                },
+                "id": {
+                  "description": "Stable ID returned by get. Preserve it on rename.",
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maxBytes": 64
+                },
+                "keywords": {
+                  "items": {
+                    "description": "A trimmed, case-insensitive literal phrase in the latest human message.",
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string",
+                    "x-maxBytes": 128
+                  },
+                  "maxItems": 32,
+                  "type": "array"
+                },
+                "name": {
+                  "description": "Trimmed name, unique without regard to case.",
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maxBytes": 80
+                },
+                "target": {
+                  "description": "Configured model, tier or work-type ID from get.targets.",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maxBytes": 256
+                },
+                "workspace": {
+                  "description": "Use . or $cwd for the invoking canonical directory and its subtree. The exact invoking directory is also accepted. An empty string matches every workspace.",
+                  "maxLength": 4096,
+                  "type": "string",
+                  "x-maxBytes": 4096
+                }
+              },
+              "required": [
+                "name",
+                "enabled",
+                "target"
+              ],
+              "type": "object"
+            },
+            "maxItems": 128,
+            "type": "array"
+          },
+          "scope": {
+            "description": "Global by default. Workspace refers to the current canonical directory.",
+            "enum": [
+              "global",
+              "workspace"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "rules.apply",
+      "cli": {
+        "path": [
+          "rules",
+          "apply"
+        ],
+        "summary": "Save the reviewed ordered rules against their base revision. Existing tier chains are preserved."
+      },
+      "mcp": {
+        "name": "apply_rules",
+        "title": "Apply Rules",
+        "description": "Save the reviewed ordered rules against their base revision. Existing tier chains are preserved."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "description": "Exact revision returned by get.",
+            "pattern": "^([a-f0-9]{64}|unconfigured)$",
+            "type": "string"
+          },
+          "rules": {
+            "description": "Full ordered replacement of the visible rules. An empty list clears them.",
+            "items": {
+              "additionalProperties": false,
+              "anyOf": [
+                {
+                  "properties": {
+                    "harness": {
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "harness"
+                  ]
+                },
+                {
+                  "properties": {
+                    "workspace": {
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "workspace"
+                  ]
+                },
+                {
+                  "properties": {
+                    "keywords": {
+                      "minItems": 1
+                    }
+                  },
+                  "required": [
+                    "keywords"
+                  ]
+                }
+              ],
+              "description": "At least one nonempty selector is required. Harness, workspace and keywords are ANDed. Keywords are alternatives. The first enabled match wins. String limits are UTF-8 bytes.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "harness": {
+                  "description": "Exact harness ID. An empty string matches all harnesses.",
+                  "maxLength": 96,
+                  "type": "string",
+                  "x-maxBytes": 96
+                },
+                "id": {
+                  "description": "Stable ID returned by get. Preserve it on rename.",
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maxBytes": 64
+                },
+                "keywords": {
+                  "items": {
+                    "description": "A trimmed, case-insensitive literal phrase in the latest human message.",
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string",
+                    "x-maxBytes": 128
+                  },
+                  "maxItems": 32,
+                  "type": "array"
+                },
+                "name": {
+                  "description": "Trimmed name, unique without regard to case.",
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maxBytes": 80
+                },
+                "target": {
+                  "description": "Configured model, tier or work-type ID from get.targets.",
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string",
+                  "x-maxBytes": 256
+                },
+                "workspace": {
+                  "description": "Use . or $cwd for the invoking canonical directory and its subtree. The exact invoking directory is also accepted. An empty string matches every workspace.",
+                  "maxLength": 4096,
+                  "type": "string",
+                  "x-maxBytes": 4096
+                }
+              },
+              "required": [
+                "name",
+                "enabled",
+                "target"
+              ],
+              "type": "object"
+            },
+            "maxItems": 128,
+            "type": "array"
+          },
+          "scope": {
+            "description": "Global by default. Workspace refers to the current canonical directory.",
+            "enum": [
+              "global",
+              "workspace"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "rules.reset",
+      "cli": {
+        "path": [
+          "rules",
+          "reset"
+        ],
+        "summary": "Reset the selected rule scope against its base revision. Review its current rules and scope before resetting."
+      },
+      "mcp": {
+        "name": "reset_rules",
+        "title": "Reset Rules",
+        "description": "Reset the selected rule scope against its base revision. Review its current rules and scope before resetting."
+      },
+      "policy": {
+        "access": "destructive",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Optional workspace rule ID to restore individually.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string",
+            "x-maxBytes": 64
+          },
+          "revision": {
+            "description": "Exact revision returned by get.",
+            "pattern": "^([a-f0-9]{64}|unconfigured)$",
+            "type": "string"
+          },
+          "scope": {
+            "description": "Global by default. Workspace refers to the current canonical directory.",
+            "enum": [
+              "global",
+              "workspace"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "harness.list",
+      "cli": {
+        "path": [
+          "harness",
+          "list"
+        ],
+        "summary": "List installed and missing native CLIs, authentication, model readiness, and capabilities."
+      },
+      "mcp": {
+        "name": "harness_list",
+        "title": "Harness List",
+        "description": "List installed and missing native CLIs, authentication, model readiness, and capabilities."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "harness.doctor",
+      "cli": {
+        "path": [
+          "harness",
+          "doctor"
+        ],
+        "summary": "Check the selected native harness profile."
+      },
+      "mcp": {
+        "name": "harness_doctor",
+        "title": "Harness Doctor",
+        "description": "Check the selected native harness profile."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "harness.install",
+      "cli": {
+        "path": [
+          "harness",
+          "install"
+        ],
+        "summary": "Install the named native CLI from its verified release on explicit request."
+      },
+      "mcp": {
+        "name": "harness_install",
+        "title": "Harness Install",
+        "description": "Install the named native CLI from its verified release on explicit request."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "harness.login",
+      "cli": {
+        "path": [
+          "harness",
+          "login"
+        ],
+        "summary": "Begin native sign-in on explicit request. The initiating user completes vendor consent."
+      },
+      "mcp": {
+        "name": "harness_login",
+        "title": "Harness Login",
+        "description": "Begin native sign-in on explicit request. The initiating user completes vendor consent."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "sso": {
+            "type": "boolean"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "harness.ensure",
+      "cli": {
+        "path": [
+          "harness",
+          "ensure"
+        ],
+        "summary": "Check readiness, with expressly requested installation and sign-in."
+      },
+      "mcp": {
+        "name": "harness_ensure",
+        "title": "Harness Ensure",
+        "description": "Check readiness, with expressly requested installation and sign-in."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "install_if_missing": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "sign_in": {
+            "type": "boolean"
+          },
+          "sso": {
+            "type": "boolean"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "harness.operation",
+      "cli": {
+        "path": [
+          "harness",
+          "operation"
+        ],
+        "summary": "Read the redacted progress of a workspace onboarding operation."
+      },
+      "mcp": {
+        "name": "harness_operation",
+        "title": "Harness Operation",
+        "description": "Read the redacted progress of a workspace onboarding operation."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "harness.cancel",
+      "cli": {
+        "path": [
+          "harness",
+          "cancel"
+        ],
+        "summary": "Cancel the workspace onboarding operation."
+      },
+      "mcp": {
+        "name": "harness_cancel",
+        "title": "Harness Cancel",
+        "description": "Cancel the workspace onboarding operation."
+      },
+      "policy": {
+        "access": "destructive",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "harness.profiles",
+      "cli": {
+        "path": [
+          "harness",
+          "profiles"
+        ],
+        "summary": "Read global or exact-workspace native harness profiles."
+      },
+      "mcp": {
+        "name": "harness_profiles",
+        "title": "Harness Profiles",
+        "description": "Read global or exact-workspace native harness profiles."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "scope": {
+            "enum": [
+              "global",
+              "workspace"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "harness.set-profile",
+      "cli": {
+        "path": [
+          "harness",
+          "set-profile"
+        ],
+        "summary": "Validate and save a native harness alias against its current revision."
+      },
+      "mcp": {
+        "name": "harness_set_profile",
+        "title": "Harness Set Profile",
+        "description": "Validate and save a native harness alias against its current revision."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "additionalProperties": false,
+            "properties": {
+              "description": {
+                "type": "string"
+              },
+              "executable": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "codex",
+                  "claude",
+                  "antigravity",
+                  "copilot",
+                  "pi"
+                ],
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "profile_dir": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "global",
+              "workspace"
+            ],
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "revision",
+          "profile"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "harness.reset-profile",
+      "cli": {
+        "path": [
+          "harness",
+          "reset-profile"
+        ],
+        "summary": "Restore inheritance for one native harness profile."
+      },
+      "mcp": {
+        "name": "harness_reset_profile",
+        "title": "Harness Reset Profile",
+        "description": "Restore inheritance for one native harness profile."
+      },
+      "policy": {
+        "access": "destructive",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "global",
+              "workspace"
+            ],
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "session.start",
+      "cli": {
+        "path": [
+          "session",
+          "start"
+        ],
+        "summary": "Start a reconnectable native harness session in this workspace."
+      },
+      "mcp": {
+        "name": "session_start",
+        "title": "Session Start",
+        "description": "Start a reconnectable native harness session in this workspace."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "install_if_missing": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "read-only",
+              "isolated"
+            ],
+            "type": "string"
+          },
+          "sign_in": {
+            "type": "boolean"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "session.list",
+      "cli": {
+        "path": [
+          "session",
+          "list"
+        ],
+        "summary": "List the native sessions for this workspace."
+      },
+      "mcp": {
+        "name": "session_list",
+        "title": "Session List",
+        "description": "List the native sessions for this workspace."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "session.get",
+      "cli": {
+        "path": [
+          "session",
+          "get"
+        ],
+        "summary": "Read one native session and its current turn."
+      },
+      "mcp": {
+        "name": "session_get",
+        "title": "Session Get",
+        "description": "Read one native session and its current turn."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "session.send",
+      "cli": {
+        "path": [
+          "session",
+          "send"
+        ],
+        "summary": "Submit a prompt to the specified native session."
+      },
+      "mcp": {
+        "name": "session_send",
+        "title": "Session Send",
+        "description": "Submit a prompt to the specified native session."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "controller": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "session.diff",
+      "cli": {
+        "path": [
+          "session",
+          "diff"
+        ],
+        "summary": "Read a bounded diff against the isolated session’s original workspace snapshot."
+      },
+      "mcp": {
+        "name": "session_diff",
+        "title": "Session Diff",
+        "description": "Read a bounded diff against the isolated session’s original workspace snapshot."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "session.retry",
+      "cli": {
+        "path": [
+          "session",
+          "retry"
+        ],
+        "summary": "Retry a failed turn by child turn ID with its original prompt and a new idempotency key."
+      },
+      "mcp": {
+        "name": "session_retry",
+        "title": "Session Retry",
+        "description": "Retry a failed turn by child turn ID with its original prompt and a new idempotency key."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "controller": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "prompt",
+          "key"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "fanout.retry",
+      "cli": {
+        "path": [
+          "fanout",
+          "retry"
+        ],
+        "summary": "Retry one named failed child without repeating successful siblings. Supply the failed child turn ID."
+      },
+      "mcp": {
+        "name": "fanout_retry",
+        "title": "Fanout Retry",
+        "description": "Retry one named failed child without repeating successful siblings. Supply the failed child turn ID."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "controller": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "prompt",
+          "key"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "session.events",
+      "cli": {
+        "path": [
+          "session",
+          "events"
+        ],
+        "summary": "Read one bounded page of sequenced native session events, with optional long polling."
+      },
+      "mcp": {
+        "name": "session_events",
+        "title": "Session Events",
+        "description": "Read one bounded page of sequenced native session events, with optional long polling."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "wait_ms": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "session.claim",
+      "cli": {
+        "path": [
+          "session",
+          "claim"
+        ],
+        "summary": "Acquire the exclusive control lease for a native session."
+      },
+      "mcp": {
+        "name": "session_claim",
+        "title": "Session Claim",
+        "description": "Acquire the exclusive control lease for a native session."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "session.release",
+      "cli": {
+        "path": [
+          "session",
+          "release"
+        ],
+        "summary": "Release the control lease for observers or another controller."
+      },
+      "mcp": {
+        "name": "session_release",
+        "title": "Session Release",
+        "description": "Release the control lease for observers or another controller."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "controller": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "session.approve",
+      "cli": {
+        "path": [
+          "session",
+          "approve"
+        ],
+        "summary": "Relay the user's answer to a specific pending native tool approval."
+      },
+      "mcp": {
+        "name": "session_approve",
+        "title": "Session Approve",
+        "description": "Relay the user's answer to a specific pending native tool approval."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "allow": {
+            "type": "boolean"
+          },
+          "approval": {
+            "type": "string"
+          },
+          "controller": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "controller",
+          "approval",
+          "allow"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "session.interrupt",
+      "cli": {
+        "path": [
+          "session",
+          "interrupt"
+        ],
+        "summary": "Interrupt one in-flight native turn."
+      },
+      "mcp": {
+        "name": "session_interrupt",
+        "title": "Session Interrupt",
+        "description": "Interrupt one in-flight native turn."
+      },
+      "policy": {
+        "access": "destructive",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "controller": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "session.stop",
+      "cli": {
+        "path": [
+          "session",
+          "stop"
+        ],
+        "summary": "Stop one owned native session."
+      },
+      "mcp": {
+        "name": "session_stop",
+        "title": "Session Stop",
+        "description": "Stop one owned native session."
+      },
+      "policy": {
+        "access": "destructive",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "controller": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "fanout.run",
+      "cli": {
+        "path": [
+          "fanout",
+          "run"
+        ],
+        "summary": "Submit the same prompt once per explicitly named native target and return a group ID."
+      },
+      "mcp": {
+        "name": "fanout_run",
+        "title": "Fanout Run",
+        "description": "Submit the same prompt once per explicitly named native target and return a group ID."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "install_if_missing": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "read-only",
+              "isolated"
+            ],
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "sign_in": {
+            "type": "boolean"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "type": "array"
+          }
+        },
+        "required": [
+          "targets",
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "fanout.synthesize",
+      "cli": {
+        "path": [
+          "fanout",
+          "synthesize"
+        ],
+        "summary": "Ask one named native harness to synthesize the available results from a completed group."
+      },
+      "mcp": {
+        "name": "fanout_synthesize",
+        "title": "Fanout Synthesize",
+        "description": "Ask one named native harness to synthesize the available results from a completed group."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "target",
+          "prompt",
+          "key"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "fanout.share",
+      "cli": {
+        "path": [
+          "fanout",
+          "share"
+        ],
+        "summary": "On explicit request, send only this group’s target and status summary to a named Agent Bus room."
+      },
+      "mcp": {
+        "name": "fanout_share",
+        "title": "Fanout Share",
+        "description": "On explicit request, send only this group’s target and status summary to a named Agent Bus room."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "room": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "room"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "fanout.events",
+      "cli": {
+        "path": [
+          "fanout",
+          "events"
+        ],
+        "summary": "Read labeled events from the selected fan-out group."
+      },
+      "mcp": {
+        "name": "fanout_events",
+        "title": "Fanout Events",
+        "description": "Read labeled events from the selected fan-out group."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "limit": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "wait_ms": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "fanout.results",
+      "cli": {
+        "path": [
+          "fanout",
+          "results"
+        ],
+        "summary": "Return each requested harness's status, final answer and observed usage."
+      },
+      "mcp": {
+        "name": "fanout_results",
+        "title": "Fanout Results",
+        "description": "Return each requested harness's status, final answer and observed usage."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "stats.get",
+      "cli": {
+        "path": [
+          "stats",
+          "get"
+        ],
+        "summary": "Read aggregated routing statistics for the MCP launch directory."
+      },
+      "mcp": {
+        "name": "get_stats",
+        "title": "Get Stats",
+        "description": "Read aggregated routing statistics for the MCP launch directory."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "harness": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "status": {
+            "maximum": 599,
+            "minimum": 100,
+            "type": "integer"
+          },
+          "tier": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "stats.traces",
+      "cli": {
+        "path": [
+          "stats",
+          "traces"
+        ],
+        "summary": "Page through the workspace's routing traces."
+      },
+      "mcp": {
+        "name": "get_traces",
+        "title": "Get Traces",
+        "description": "Page through the workspace's routing traces."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "type": "string"
+          },
+          "harness": {
+            "type": "string"
+          },
+          "limit": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "since": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "status": {
+            "maximum": 599,
+            "minimum": 100,
+            "type": "integer"
+          },
+          "tier": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "jobs.list",
+      "cli": {
+        "path": [
+          "jobs",
+          "list"
+        ],
+        "summary": "List workspace image jobs with a bounded cursor."
+      },
+      "mcp": {
+        "name": "list_jobs",
+        "title": "List Jobs",
+        "description": "List workspace image jobs with a bounded cursor."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "type": "string"
+          },
+          "limit": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "jobs.get",
+      "cli": {
+        "path": [
+          "jobs",
+          "get"
+        ],
+        "summary": "Read the status of an image job in this workspace."
+      },
+      "mcp": {
+        "name": "get_job",
+        "title": "Get Job",
+        "description": "Read the status of an image job in this workspace."
+      },
+      "policy": {
+        "access": "read",
+        "audit": false,
+        "idempotent": true
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "jobs.cancel",
+      "cli": {
+        "path": [
+          "jobs",
+          "cancel"
+        ],
+        "summary": "Cancel a queued or running image job."
+      },
+      "mcp": {
+        "name": "cancel_job",
+        "title": "Cancel Job",
+        "description": "Cancel a queued or running image job."
+      },
+      "policy": {
+        "access": "destructive",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "id": "jobs.retry",
+      "cli": {
+        "path": [
+          "jobs",
+          "retry"
+        ],
+        "summary": "Retry a failed or canceled job using the original prompt and a new request key."
+      },
+      "mcp": {
+        "name": "retry_job",
+        "title": "Retry Job",
+        "description": "Retry a failed or canceled job using the original prompt and a new request key."
+      },
+      "policy": {
+        "access": "write",
+        "audit": true,
+        "idempotent": false
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "outputSchema": {
+        "type": "object"
+      }
+    }
+  ]
+}
