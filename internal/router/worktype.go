@@ -30,7 +30,7 @@ func admitExtension(d *Decision, a Admitter, ext json.RawMessage) error {
 	return d.mergeExtension(a.Namespace(), fields)
 }
 
-func (e *Engine) dynamicWork(ctx context.Context, c *config.Config, r *ir.Request, types []config.WorkType, d Decision, start time.Time, preview bool) Decision {
+func (e *Engine) dynamicWork(ctx context.Context, c *config.Config, r *ir.Request, types []config.WorkType, d Decision, start time.Time, preview bool) (final Decision) {
 	if r.External || r.Vision || r.NeedsTools || len(r.Tools) > 0 || strings.TrimSpace(r.Prompt) == "" || toolAction.MatchString(r.Prompt) {
 		return d
 	}
@@ -142,6 +142,7 @@ func (e *Engine) dynamicWork(ctx context.Context, c *config.Config, r *ir.Reques
 	localOnly := LocalOnly(d.Private, eligible, func(text string) bool {
 		return e.scanText(ctx, text, r.Cwd, r.Harness)
 	})
+	defer func() { e.shadowScore(c, r, eligible, localOnly, final) }()
 	voters := e.voters(c, scoreWorkTypes, localOnly)
 	if len(voters) == 0 {
 		return d

@@ -84,6 +84,7 @@ func (e *Engine) nativeDecision(ctx context.Context, c *config.Config, r *ir.Req
 	if !d.Private {
 		d.Reason = "Local routing was not confirmed"
 	}
+	defer func() { e.shadowConfirm(c, r, *rule, d) }()
 	voters := e.voters(c, confirmRule, d.Private)
 	if len(voters) == 0 {
 		return d
