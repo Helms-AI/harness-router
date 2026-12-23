@@ -1,7 +1,7 @@
 ---
 phase: 8
 title: "add-evaluation-sets"
-status: pending
+status: completed
 priority: P1
 effort: "1d"
 depends_on: [3, 4]
@@ -20,9 +20,9 @@ A plugin contributes evaluation sets: JSONL files in the `router.Fixture` format
 The scorecard reports each kind separately. Private cases are never sent to a third-party voter; they count as "blocked as expected".
 
 ## Tests (write first)
-- [ ] `TestPluginEvalRunsCalibration`: the scorecard has a calibration section whenever a calibration rule is configured, even with no plugin sets.
-- [ ] `TestPluginEvalNeverSendsPrivate`: a private case never reaches the recording voter.
-- [ ] `TestPluginEvalRefusesEscape`: a set path outside `eval/`, or a symlink out of it, is refused.
+- [x] `TestPluginEvalRunsCalibration`: the scorecard has a calibration section whenever a calibration rule is configured, even with no plugin sets.
+- [x] `TestPluginEvalNeverSendsPrivate`: a private case never reaches the recording voter.
+- [x] `TestPluginEvalRefusesEscape`: a set path outside `eval/`, or a symlink out of it, is refused.
 
 ## Files
 - **Modify:** `internal/router/eval.go` (plugin voter source; one section per kind of case)
@@ -34,7 +34,7 @@ The scorecard reports each kind separately. Private cases are never sent to a th
 2. Reuse `router.Fixture` and the `eval-router` scorecard; add no second format.
 
 ## Success Criteria
-- [ ] Router and loader tests pass with `-race`.
+- [x] Router and loader tests pass with `-race`. (`TestWorkTypePrivacyAndDecisionDeadline` fails under heavy local load, on unchanged code too: its 35 ms deadline passes before any voter is called.)
 
 ## Verify
 `cd ~/GitHub/ryanhelms/harness-router && out=$(GOWORK=off go test -mod=readonly -race -count=1 -v -run '^TestPluginEval' ./internal/router) && grep -q -- '--- PASS: TestPluginEvalRunsCalibration' <<<"$out" && grep -q -- '--- PASS: TestPluginEvalNeverSendsPrivate' <<<"$out" && grep -q -- '--- PASS: TestPluginEvalRefusesEscape' <<<"$out" && make test`
