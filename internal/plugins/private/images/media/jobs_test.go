@@ -320,13 +320,17 @@ func TestDeadlineShutdownAndInterruptedRecovery(t *testing.T) {
 	if j := waitStatus(t, m, dir, first.ID, "failed"); !strings.Contains(j.Error, "timed out") {
 		t.Fatal(j)
 	}
+	// read and write expect m.mu held, as every Manager caller holds it: the
+	// worker may still be releasing its lock after the job failed.
+	m.mu.Lock()
 	r, err := m.read(dir, first.ID)
-	if err != nil {
-		t.Fatal(err)
+	if err == nil {
+		r.Status = "running"
+		r.Error = ""
+		err = m.write(dir, r)
 	}
-	r.Status = "running"
-	r.Error = ""
-	if err = m.write(dir, r); err != nil {
+	m.mu.Unlock()
+	if err != nil {
 		t.Fatal(err)
 	}
 	m.Close()
@@ -342,13 +346,15 @@ func TestDeadlineShutdownAndInterruptedRecovery(t *testing.T) {
 		t.Fatal(j, err)
 	}
 	waitStatus(t, restarted, dir, first.ID, "succeeded")
+	restarted.mu.Lock()
 	r, err = restarted.read(dir, first.ID)
-	if err != nil {
-		t.Fatal(err)
+	if err == nil {
+		r.Status = "running"
+		r.Artifact = ""
+		err = restarted.write(dir, r)
 	}
-	r.Status = "running"
-	r.Artifact = ""
-	if err = restarted.write(dir, r); err != nil {
+	restarted.mu.Unlock()
+	if err != nil {
 		t.Fatal(err)
 	}
 	if j, err := restarted.Get(dir, first.ID); err != nil || j.Status != "succeeded" || j.Artifact != artifactName(j.ID) {
