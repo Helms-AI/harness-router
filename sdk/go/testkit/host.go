@@ -2,9 +2,10 @@
 // plugin a fake host and broker; RunConformance runs the shared
 // conformance vectors against the plugin's contributions.
 //
-// The fake broker checks data labels with the kernel's table (Holds). It
-// runs handlers in the calling goroutine and does not track nesting depth
-// or deadlines: those stay the kernel broker's job.
+// The fake broker checks data labels with the kernel's shared table
+// (Holds, which answers for a private-tier plugin). It runs handlers in
+// the calling goroutine and does not track nesting depth or deadlines:
+// those stay the kernel broker's job.
 package testkit
 
 import (
@@ -23,6 +24,7 @@ import (
 
 	sdk "github.com/ryanhelms/harness-router/sdk/go"
 	"github.com/ryanhelms/harness-router/sdk/go/data/datav1"
+	"github.com/ryanhelms/harness-router/sdk/go/labels"
 	"github.com/ryanhelms/harness-router/sdk/go/wire"
 )
 
@@ -48,29 +50,25 @@ var (
 
 // Grants that cover labels, as the kernel names them.
 const (
-	PromptRead    wire.Grant = "prompt.read"
-	PromptPrivate wire.Grant = "prompt.private"
-	WorkspaceRead wire.Grant = "workspace.read"
+	PromptRead    = labels.PromptRead
+	PromptPrivate = labels.PromptPrivate
+	WorkspaceRead = labels.WorkspaceRead
 )
 
-// labelGrants is the kernel broker's label table: the grant that covers
-// each label. A label missing here is covered by no grant.
-var labelGrants = map[sdk.Label]wire.Grant{
-	sdk.Prompt:        PromptRead,
-	sdk.Private:       PromptPrivate,
-	sdk.WorkspacePath: WorkspaceRead,
+// Holds reports whether a private-tier plugin with these grants and
+// locality may receive or pass data with label l. It reads the shared
+// label table the kernel broker follows: each label needs its grant, and
+// private data also needs local-verified locality, so it reaches only code
+// that cannot send it off the machine. HoldsTier answers for any tier.
+func Holds(grants []wire.Grant, loc wire.Locality, l sdk.Label) bool {
+	return labels.Holds(wire.TierPrivate, grants, loc, l)
 }
 
-// Holds reports whether a plugin with these grants and locality may
-// receive or pass data with label l. It follows the kernel broker: each
-// label needs its grant, and private data also needs local-verified
-// locality, so it reaches only code that cannot send it off the machine.
-func Holds(grants []wire.Grant, loc wire.Locality, l sdk.Label) bool {
-	g, ok := labelGrants[l]
-	if !ok || !slices.Contains(grants, g) {
-		return false
-	}
-	return l != sdk.Private || loc == wire.LocalityLocalVerified
+// HoldsTier reports whether a plugin of this tier, with these grants and
+// locality, may receive or pass data with label l, as the shared label
+// table says. The third-party tier never holds private.
+func HoldsTier(tier wire.Tier, grants []wire.Grant, loc wire.Locality, l sdk.Label) bool {
+	return labels.Holds(tier, grants, loc, l)
 }
 
 func holdsAll(grants []wire.Grant, loc wire.Locality, ls []sdk.Label) (sdk.Label, bool) {

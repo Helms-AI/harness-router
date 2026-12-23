@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ryanhelms/harness-router/internal/kernel/slots"
+	"github.com/ryanhelms/harness-router/sdk/go/wire"
 )
 
 // setup builds a registry the way the loader would: add plugins, declare
@@ -823,5 +824,64 @@ func TestWorkspacePathNeedsWorkspaceRead(t *testing.T) {
 	}
 	if c.did("blind") {
 		t.Error("blind received a workspace path")
+	}
+}
+
+// TestBrokerPrivateGateHardCoded swaps in a table that wrongly lets every
+// plugin hold every label. The broker still refuses private data to the
+// third-party tier, and to any plugin that is not local-verified: those
+// checks are written in the broker, not read from labels.json.
+func TestBrokerPrivateGateHardCoded(t *testing.T) {
+	wrongTable = func(wire.Tier, wire.Locality, wire.Label) bool { return true }
+	t.Cleanup(func() { wrongTable = nil })
+
+	all := []Grant{PromptRead, PromptPrivate, WorkspaceRead}
+	var c calls
+	b := newSetup(t,
+		slots.Plugin{ID: "third", Tier: slots.ThirdParty, Grants: all, Locality: LocalVerified},
+		slots.Plugin{ID: "network", Tier: slots.Private, Grants: all, Locality: Network},
+		slots.Plugin{ID: "trusted", Tier: slots.Private, Grants: all, Locality: LocalVerified, Requires: []string{"third"}},
+		slots.Plugin{ID: "blind", Tier: slots.ThirdParty},
+	).declare(slots.Kernel, slots.SlotSpec{ID: "kernel.voter", Openness: slots.Extend}).
+		declare(slots.Kernel, slots.SlotSpec{ID: "kernel.prompt", Openness: slots.Extend}).
+		declare("third", slots.SlotSpec{ID: "third.open", Openness: slots.Extend}).
+		contribute("third", "kernel.voter", 1, c.handler("third", "a")).
+		contribute("network", "kernel.voter", 2, c.handler("network", "b")).
+		contribute("trusted", "kernel.voter", 3, c.handler("trusted", "c")).
+		contribute("blind", "kernel.prompt", 1, c.handler("blind", "d")).
+		contribute("trusted", "third.open", 1, c.handler("trusted", "e")).
+		broker()
+
+	replies, err := b.Call(context.Background(), slots.Kernel, "kernel.voter", []Label{Private}, "req")
+	if err != nil {
+		t.Fatalf("Call: %v", err)
+	}
+	for _, p := range []string{"third", "network"} {
+		if r := replyOf(t, replies, p); !errors.Is(r.Err, ErrLabelDenied) || r.Value != nil {
+			t.Errorf("%s: got %+v, want ErrLabelDenied and no value", p, r)
+		}
+		if r, err := b.CallPlugin(context.Background(), slots.Kernel, "kernel.voter", p, []Label{Private}, "req"); err != nil || !errors.Is(r.Err, ErrLabelDenied) {
+			t.Errorf("CallPlugin %s: got %+v, %v; want ErrLabelDenied", p, r, err)
+		}
+		if c.did(p) {
+			t.Errorf("%s: handler ran; private data passed the hard-coded gate", p)
+		}
+	}
+	if r := replyOf(t, replies, "trusted"); r.Err != nil || r.Value != "c" {
+		t.Errorf("trusted: got %+v, want value c", r)
+	}
+	// The third-party tier cannot pass private data as a caller either.
+	if replies, err := b.Call(context.Background(), "third", "third.open", []Label{Private}, "req"); !errors.Is(err, ErrLabelDenied) || replies != nil {
+		t.Errorf("Call from third: got %+v, %v; want ErrLabelDenied", replies, err)
+	}
+
+	// The grant check itself comes from the table: with the wrong table, a
+	// plugin with no grants receives the prompt.
+	replies, err = b.Call(context.Background(), slots.Kernel, "kernel.prompt", []Label{Prompt}, "req")
+	if err != nil {
+		t.Fatalf("Call kernel.prompt: %v", err)
+	}
+	if r := replyOf(t, replies, "blind"); r.Err != nil || r.Value != "d" {
+		t.Errorf("blind: got %+v, want value d from the swapped table", r)
 	}
 }
