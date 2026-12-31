@@ -180,3 +180,44 @@ func TestInjectedCapabilityOnly(t *testing.T) {
 	}
 	t.Fatal("missing injected execution capability")
 }
+
+// A change of grant, account, run or reservation cannot create a second
+// execution lane for an already fenced assignment attempt.
+func TestAttemptFenceSurvivesRunAndAccountReplacement(t *testing.T) {
+	for _, crossAccount := range []bool{false, true} {
+		a, dir := sample(), t.TempDir()
+		first, other := a.grants["run-1"], a.grants["run-2"]
+		first.CeilingMicros = 2000
+		other.CeilingMicros = 2000
+		other.Scope.AssignmentID = first.Scope.AssignmentID
+		other.Scope.GrantRef = "replacement-grant"
+		other.Scope.CheckpointID = "replacement-checkpoint"
+		other.Scope.Generation++
+		other.Scope.BudgetID = "other-limit"
+		other.Initial.OwnerID = "third"
+		other.ActionRef = "another-action"
+		other.EffectID = "another-effect"
+		if crossAccount {
+			other.Scope.AccountID = "other-account"
+		}
+		a.grants[first.Scope.RunID] = first
+		a.grants[other.Scope.RunID] = other
+		p := open(t, dir, a)
+		reserve(t, p, first, "")
+		call(t, p, "release", encode(t, releaseInput{holding(first, "release"), first.Release.Transfer}), "")
+		reserve(t, p, other, conflict)
+		call(t, p, "claim", encode(t, claimInput{holding(first, "claim"), first.Release}), "")
+		call(t, p, "effect", encode(t, effectInput{holding(first, "apply"), a.proof.Owner, first.ActionRef, first.EffectID}), "")
+		call(t, p, "commit", encode(t, commitInput{holding(first, "commit"), a.proof.Owner, "terminal-1"}), "")
+		p.Close()
+		p = open(t, dir, a)
+		reserve(t, p, other, conflict)
+		call(t, p, "effect", encode(t, effectInput{holding(other, "apply"), other.Initial, other.ActionRef, other.EffectID}), conflict)
+		if a.calls.Load() != 1 {
+			t.Fatal("second sink invocation")
+		}
+		other.Scope.Attempt++
+		a.grants[other.Scope.RunID] = other
+		reserve(t, p, other, "")
+	}
+}

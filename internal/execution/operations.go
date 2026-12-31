@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"os"
 	"time"
 
 	"github.com/ryanhelms/harness-router/internal/spi"
@@ -112,7 +113,9 @@ func (t *transaction) process(ctx context.Context, op string, r request, host Au
 		*a = attempt{Scope: r.Scope, Hold: g.ReservationID, Initial: r.owner, Owner: r.owner,
 			Maximum: r.maximum, Phase: "reserved", ActionRef: g.ActionRef, EffectID: g.EffectID,
 		}
-		if t.adjust(ctx, r.maximum, 0) != nil || t.save(ctx, r.RequestID, a.Hold, "applied") != nil {
+		if err := t.save(ctx, r.RequestID, a.Hold, "applied"); errors.Is(err, os.ErrExist) {
+			return nil, conflict
+		} else if err != nil || t.adjust(ctx, r.maximum, 0) != nil {
 			return nil, spi.ErrUnavailable
 		}
 		return result(reserveResult{t.ledger, r.RequestID, a.Hold, r.maximum})

@@ -43,9 +43,13 @@ func Initialize(dir string) error {
 	_, err = db.Exec(`BEGIN IMMEDIATE;
  CREATE TABLE limits (id TEXT PRIMARY KEY, currency TEXT NOT NULL, ceiling INTEGER NOT NULL, reserved INTEGER NOT NULL, spent INTEGER NOT NULL,
  CHECK(ceiling>0 AND spent>=0 AND reserved>=0 AND reserved<=ceiling-spent));
- CREATE TABLE attempts (run TEXT PRIMARY KEY, hold TEXT UNIQUE NOT NULL, data BLOB NOT NULL);
+ CREATE TABLE attempts (
+   installation TEXT NOT NULL, project TEXT NOT NULL, mission TEXT NOT NULL,
+   revision TEXT NOT NULL, assignment TEXT NOT NULL, attempt INTEGER NOT NULL,
+   run TEXT UNIQUE NOT NULL, hold TEXT UNIQUE NOT NULL, data BLOB NOT NULL,
+   PRIMARY KEY(installation,project,mission,revision,assignment,attempt));
  CREATE TABLE requests (run TEXT NOT NULL, id TEXT NOT NULL, state TEXT NOT NULL, ref TEXT NOT NULL, PRIMARY KEY(run,id));
- PRAGMA user_version=1;
+ PRAGMA user_version=2;
  COMMIT;`)
 	return err
 }
@@ -77,7 +81,7 @@ func Open(dir, id string, host Authority) (*Provider, error) {
 		return nil, err
 	}
 	var version int
-	if db.QueryRow("PRAGMA user_version").Scan(&version) != nil || version != 1 {
+	if db.QueryRow("PRAGMA user_version").Scan(&version) != nil || version != 2 {
 		db.Close()
 		return nil, os.ErrInvalid
 	}
@@ -147,8 +151,25 @@ func (t *transaction) save(ctx context.Context, id, ref, state string) error {
 	if err != nil {
 		return err
 	}
-	if _, err = t.ExecContext(ctx, `INSERT INTO attempts(run,hold,data) VALUES(?,?,?) ON CONFLICT(run) DO UPDATE SET data=excluded.data`, a.Scope.RunID, a.Hold, data); err != nil {
+	// Only a reservation can create an attempt. Changing accounts, grants,
+	// runs or holds must never create parallel ownership of the same attempt.
+	var res sql.Result
+	if a.Phase == "reserved" {
+		s := a.Scope
+		res, err = t.ExecContext(ctx, `INSERT INTO attempts
+ (installation,project,mission,revision,assignment,attempt,run,hold,data)
+ VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`,
+			s.InstallationID, s.ProjectID, s.MissionID, s.Revision, s.AssignmentID, s.Attempt, s.RunID, a.Hold, data)
+	} else {
+		res, err = t.ExecContext(ctx, "UPDATE attempts SET data=? WHERE run=? AND hold=?", data, a.Scope.RunID, a.Hold)
+	}
+	if err != nil {
 		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n != 1 {
+		return os.ErrExist
 	}
 	_, err = t.ExecContext(ctx, "INSERT INTO requests(run,id,state,ref) VALUES(?,?,?,?)", a.Scope.RunID, id, state, ref)
 	return err
