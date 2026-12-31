@@ -20,6 +20,15 @@
       "stage": "default",
       "features": ["list-targets", "invoke-turn", "fanout", "list-sessions"],
       "transports": ["exec"]
+    },
+    {
+      "contract": "execution-provider@0.1",
+      "contractVersion": "0.1.0",
+      "id": "harness-router-execution",
+      "priority": 100,
+      "stage": "default",
+      "features": ["capacity", "reserve", "release", "claim", "effect", "commit", "receipt", "reconcile"],
+      "transports": ["injected"]
     }
   ],
   "consumes": [
