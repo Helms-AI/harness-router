@@ -31,10 +31,9 @@ func auditArch() uint32 {
 }
 
 func checkPlatform(c *config) error {
-	// Landlock arrives in Phase 2. Until then no file rule is enforced, so a
-	// spec that names files must not run.
-	if len(c.Read)+len(c.Write)+len(c.Exec) > 0 {
-		return fmt.Errorf("%w: file rules need Landlock", ErrUnavailable)
+	// A spec that names files runs only where Landlock can enforce them.
+	if err := checkLandlock(c); err != nil {
+		return err
 	}
 	// PR_GET_SECCOMP fails with EINVAL when the kernel lacks seccomp.
 	if _, err := unix.PrctlRetInt(unix.PR_GET_SECCOMP, 0, 0, 0, 0); err != nil {
@@ -149,9 +148,12 @@ func installFilter(denyNetwork bool) error {
 	return nil
 }
 
-// execConfined installs the filter, sets the limits last and replaces the
-// shim with the target.
+// execConfined applies Landlock, then installs the filter, sets the limits
+// last and replaces the shim with the target.
 func execConfined(c *config, argv []string) error {
+	if err := applyLandlock(c); err != nil {
+		return err
+	}
 	if err := installFilter(c.DenyNetwork); err != nil {
 		return err
 	}

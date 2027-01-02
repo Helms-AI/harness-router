@@ -4,9 +4,7 @@ package sandbox
 
 import (
 	"os"
-	"os/exec"
 	"runtime"
-	"strings"
 	"syscall"
 	"testing"
 	"unsafe"
@@ -161,27 +159,5 @@ func TestShimDeniesProcessAccess(t *testing.T) {
 				t.Fatalf("an x32 system call did not kill the process: %v %q", r.state, r.stdout)
 			}
 		})
-	}
-}
-
-func TestLinuxRefusesFilesUntilLandlock(t *testing.T) {
-	// Landlock arrives in Phase 2. Until then a spec that names files must not
-	// run with those files unconfined.
-	_, err := Command(Spec{Argv: []string{"/bin/echo"}, Files: Files{Read: []string{"/etc"}}})
-	if err == nil {
-		t.Fatal("Command accepted Files without Landlock")
-	}
-
-	// The shim refuses the same config when it arrives directly.
-	cmd := command(t, Spec{Argv: []string{"/bin/echo", "ran"}})
-	cfg := strings.Replace(cmd.Args[2], `"target":`, `"read":["/etc"],"target":`, 1)
-	if cfg == cmd.Args[2] {
-		t.Fatalf("could not add files to %s", cfg)
-	}
-	c := exec.Command(testBinary(t), shimArg, cfg, "--", "/bin/echo", "ran")
-	c.Env = []string{}
-	r := launch(t, c)
-	if r.state.ExitCode() != shimExitCode || strings.Contains(r.stdout, "ran") {
-		t.Fatalf("shim ran a target with unenforced files: %v %q %q", r.state, r.stdout, r.stderr)
 	}
 }
