@@ -16,6 +16,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"sync"
 
@@ -53,6 +54,10 @@ type Entry struct {
 	// Dir is a legacy data directory for the plugin. Empty means the host
 	// chooses the default.
 	Dir string
+	// EvalFS holds the plugin's evaluation sets: eval/<work-type>.jsonl and
+	// eval/rules.jsonl, in the router.Fixture format. Nil means none. The
+	// router reads only those files and refuses a symlink among them.
+	EvalFS fs.FS
 	// Register declares the plugin's slots and adds its contributions.
 	Register func(*Registrar) error
 }
