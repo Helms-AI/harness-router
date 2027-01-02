@@ -6,13 +6,17 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/ryanhelms/harness-router/internal/config"
 	"github.com/ryanhelms/harness-router/internal/ingress"
+	"github.com/ryanhelms/harness-router/internal/kernel/host"
 	"github.com/ryanhelms/harness-router/internal/kernel/kernelslots"
 	"github.com/ryanhelms/harness-router/internal/kernel/loader"
 	"github.com/ryanhelms/harness-router/internal/kernel/slots"
+	"github.com/ryanhelms/harness-router/internal/router"
 	"github.com/ryanhelms/harness-router/internal/telemetry"
+	"github.com/ryanhelms/harness-router/sdk/go/contract/voterv1"
 )
 
 // errNoBackend stops startup when no internal plugin provides
@@ -81,11 +85,17 @@ type composed struct {
 	operations *ingress.Operations
 	plugins    config.Plugins // the plugins: settings Load used
 	links      []pluginLink
+	// shadow runs the non-internal voters in shadow mode; nil when none
+	// is loaded.
+	shadow *router.ShadowRunner
 }
 
-// Close undoes the plugins' links, last first, and stops the loaded
-// plugins' broker.
+// Close stops the shadow runner, whose calls use the broker, undoes the
+// plugins' links, last first, and stops the loaded plugins' broker.
 func (c *composed) Close() {
+	if c.shadow != nil {
+		c.shadow.Close()
+	}
 	for i := len(c.links) - 1; i >= 0; i-- {
 		if c.links[i].close != nil {
 			c.links[i].close()
@@ -101,6 +111,9 @@ func (c *composed) server(home, token string, log *telemetry.Store) *ingress.Ser
 	s := ingress.New(c.store, home, token, log)
 	s.UseGenerators(c.generators)
 	s.UseOperations(c.operations)
+	if c.shadow != nil {
+		s.Engine.UseShadow(c.shadow)
+	}
 	for _, l := range c.links {
 		if l.serve != nil {
 			l.serve(s)
@@ -138,6 +151,9 @@ func compose(ctx context.Context, home string, linked []linkedPlugin) (*composed
 	if c.operations, err = ingress.SelectOperations(loaded); err != nil {
 		loaded.Close()
 		return nil, err
+	}
+	if voters := shadowVoters(ctx, loaded); len(voters) > 0 {
+		c.shadow = router.NewShadowRunner(voters, nil)
 	}
 	for _, p := range linked {
 		if p.link == nil {
@@ -206,4 +222,45 @@ func readPluginSettings(ctx context.Context, b config.Backend) (config.Plugins, 
 func samePlugins(a, b config.Plugins) bool {
 	return slices.Equal(slices.Sorted(slices.Values(a.Disabled)), slices.Sorted(slices.Values(b.Disabled))) &&
 		maps.EqualFunc(a.Order, b.Order, slices.Equal[[]string])
+}
+
+// voterDescribeTimeout bounds the describe calls made once at startup: a
+// voter that never answers is left out instead of blocking startup.
+const voterDescribeTimeout = 5 * time.Second
+
+// shadowVoters returns the loaded non-internal kernel.decision.voter
+// contributions as shadow voters, asked through the voter host adapter.
+// They never join the live voter list (router.SetPluginVoters). A voter
+// whose describe failed is left out; one asks only the questions its
+// describe listed.
+func shadowVoters(ctx context.Context, loaded *loader.Loaded) []router.PluginVoter {
+	kernel, ok := loaded.Client(slots.Kernel)
+	if !ok {
+		return nil
+	}
+	describe, cancel := context.WithTimeout(ctx, voterDescribeTimeout)
+	defer cancel()
+	var out []router.PluginVoter
+	for _, v := range host.ListVoters(describe, kernel, loaded.Registry) {
+		if v.Tier == slots.Internal || v.Err != nil {
+			continue
+		}
+		p := router.PluginVoter{ID: v.Plugin}
+		if slices.Contains(v.Questions, voterv1.QuestionConfirmRule) {
+			p.ConfirmRule = func(ctx context.Context, rule config.Rule, prompt string, private bool) (bool, float64, error) {
+				r, err := host.CallVoter(ctx, kernel, v, host.VoterQuestion{Rule: &rule, LatestHuman: prompt, Private: private})
+				return r.Local, r.Confidence, err
+			}
+		}
+		if slices.Contains(v.Questions, voterv1.QuestionScoreWorkTypes) {
+			p.ScoreWorkTypes = func(ctx context.Context, types []config.WorkType, prompt string, localOnly bool) (config.WorkScores, error) {
+				r, err := host.CallVoter(ctx, kernel, v, host.VoterQuestion{WorkTypes: types, Prompt: prompt, LocalOnly: localOnly})
+				return r.Scores, err
+			}
+		}
+		if p.ConfirmRule != nil || p.ScoreWorkTypes != nil {
+			out = append(out, p)
+		}
+	}
+	return out
 }

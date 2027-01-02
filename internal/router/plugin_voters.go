@@ -3,11 +3,14 @@ package router
 import (
 	"context"
 	"math"
+	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/ryanhelms/harness-router/internal/config"
 	"github.com/ryanhelms/harness-router/internal/egress"
+	"github.com/ryanhelms/harness-router/internal/ir"
 )
 
 // PluginVoter is a decision voter contributed by a plugin. A nil question
@@ -173,4 +176,34 @@ func LocalOnly(private bool, types []config.WorkType, sensitive func(text string
 		}
 	}
 	return false
+}
+
+// shadowConfirm queues the rule confirmation of a final live decision d
+// for the shadow voters. A private turn is never queued.
+func (e *Engine) shadowConfirm(c *config.Config, r *ir.Request, rule config.Rule, d Decision) {
+	s := e.shadow.Load()
+	if s == nil || d.Private || !s.answers(ShadowConfirmRule) {
+		return
+	}
+	rule.Keywords = slices.Clone(rule.Keywords)
+	s.enqueue(shadowJob{question: ShadowConfirmRule, rule: rule, prompt: r.Prompt, harness: r.Harness, cwd: r.Cwd, floor: c.Confidence, margin: c.WorkTypeMargin, timeout: time.Duration(c.DecisionTimeout) * time.Millisecond, live: liveVerdict(d)})
+}
+
+// shadowScore queues the work-type scoring of a final live decision d for
+// the shadow voters. A private or local-only turn is never queued:
+// localOnly is the live loop's LocalOnly result, from the engine's DLP
+// scanner.
+func (e *Engine) shadowScore(c *config.Config, r *ir.Request, types []config.WorkType, localOnly bool, d Decision) {
+	s := e.shadow.Load()
+	if s == nil || d.Private || localOnly || !s.answers(ShadowScoreWorkTypes) {
+		return
+	}
+	copied := make([]config.WorkType, len(types))
+	for i, w := range types {
+		w.PositiveExamples = slices.Clone(w.PositiveExamples)
+		w.NegativeExamples = slices.Clone(w.NegativeExamples)
+		w.Candidates = slices.Clone(w.Candidates)
+		copied[i] = w
+	}
+	s.enqueue(shadowJob{question: ShadowScoreWorkTypes, types: copied, prompt: r.Prompt, harness: r.Harness, cwd: r.Cwd, floor: c.Confidence, margin: c.WorkTypeMargin, timeout: time.Duration(c.DecisionTimeout) * time.Millisecond, live: liveVerdict(d)})
 }

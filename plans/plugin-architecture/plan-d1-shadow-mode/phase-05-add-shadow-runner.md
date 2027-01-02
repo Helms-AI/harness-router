@@ -1,7 +1,7 @@
 ---
 phase: 5
 title: "add-shadow-runner"
-status: pending
+status: completed
 priority: P1
 effort: "1d"
 depends_on: [3, 4]
@@ -17,11 +17,11 @@ A turn is skipped, before it is queued, when it is private or local-only. Phase 
 `cmd` builds the plugin voters from the loaded `kernel.decision.voter` contributions through Phase 3's adapter.
 
 ## Tests (write first)
-- [ ] `TestShadowSkipsPrivateAndLocalOnly`: a recording shadow voter gets nothing for a private turn, and nothing for a non-private turn whose work-type example looks like a credential.
-- [ ] `TestShadowNeverChangesDecision`: a shadow voter that always disagrees leaves the decision, reason, voter count and deadline split identical to a run without it.
-- [ ] `TestShadowRunsAfterDecision`: a shadow voter that blocks for 5 s does not delay `Decide`.
-- [ ] `TestShadowQueueDropsWhenFull`: with the queue full, the turn does not block and the drop counter rises.
-- [ ] Shadow calls get their own deadline (`decision_timeout_ms`), detached from the request's cancellation.
+- [x] `TestShadowSkipsPrivateAndLocalOnly`: a recording shadow voter gets nothing for a private turn, and nothing for a non-private turn whose work-type example looks like a credential.
+- [x] `TestShadowNeverChangesDecision`: a shadow voter that always disagrees leaves the decision, reason, voter count and deadline split identical to a run without it.
+- [x] `TestShadowRunsAfterDecision`: a shadow voter that blocks for 5 s does not delay `Decide`.
+- [x] `TestShadowQueueDropsWhenFull`: with the queue full, the turn does not block and the drop counter rises.
+- [x] Shadow calls get their own deadline (`decision_timeout_ms`), detached from the request's cancellation.
 
 ## Files
 - **Create:** `internal/router/shadow.go` (queue, workers, sink, drop counter)
@@ -35,7 +35,7 @@ A turn is skipped, before it is queued, when it is private or local-only. Phase 
 3. The job holds the prompt in memory only; the sink receives verdicts and identifiers, never text.
 
 ## Success Criteria
-- [ ] Router tests pass with `-race`; after shutdown no shadow goroutine is left (checked with `runtime.NumGoroutine` before and after).
+- [x] Router tests pass with `-race`; after shutdown no shadow goroutine is left (checked with `runtime.NumGoroutine` before and after).
 
 ## Verify
 `cd ~/GitHub/ryanhelms/harness-router && out=$(GOWORK=off go test -mod=readonly -race -count=1 -v -run '^TestShadow' ./internal/router) && grep -q -- '--- PASS: TestShadowSkipsPrivateAndLocalOnly' <<<"$out" && grep -q -- '--- PASS: TestShadowNeverChangesDecision' <<<"$out" && grep -q -- '--- PASS: TestShadowRunsAfterDecision' <<<"$out" && make test`

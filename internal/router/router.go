@@ -240,6 +240,8 @@ type Engine struct {
 	mu              sync.Mutex
 	sessions        map[string]session
 	RemoteDecisions atomic.Uint64
+	// shadow, if set, runs shadow voters after each live decision.
+	shadow atomic.Pointer[ShadowRunner]
 }
 
 func New(c Classifier) *Engine {
