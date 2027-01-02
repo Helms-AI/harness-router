@@ -1,7 +1,7 @@
 ---
 phase: 2
 title: "add-go-serve-runtime"
-status: pending
+status: completed
 priority: P1
 effort: "1d"
 depends_on: [1]  # also D1 Phase 2
