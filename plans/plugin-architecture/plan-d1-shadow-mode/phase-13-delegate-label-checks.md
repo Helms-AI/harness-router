@@ -1,7 +1,7 @@
 ---
 phase: 13
 title: "delegate-label-checks"
-status: pending
+status: completed
 priority: P2
 effort: "4h"
 depends_on: [12]

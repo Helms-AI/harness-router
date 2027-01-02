@@ -15,6 +15,7 @@ import (
 	"github.com/ryanhelms/harness-router/sdk/go/contract/operationv1"
 	"github.com/ryanhelms/harness-router/sdk/go/data/datav1"
 	"github.com/ryanhelms/harness-router/sdk/go/internal/assets"
+	"github.com/ryanhelms/harness-router/sdk/go/labels"
 	"github.com/ryanhelms/harness-router/sdk/go/wire"
 )
 
@@ -444,3 +445,42 @@ func decodeAs[T any](raw []byte) (any, error) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// TestHoldsTier checks that HoldsTier answers as the shared table does for
+// every tier, and that Holds answers as a private-tier plugin.
+func TestHoldsTier(t *testing.T) {
+	grants := []wire.Grant{PromptRead, PromptPrivate, WorkspaceRead}
+	tiers := []wire.Tier{wire.TierInternal, wire.TierPrivate, wire.TierThirdParty, "", "kernel"}
+	locs := []wire.Locality{wire.LocalityNetwork, wire.LocalityLocalVerified, ""}
+	ls := []sdk.Label{sdk.Prompt, sdk.Private, sdk.WorkspacePath, "secret"}
+	for _, tier := range tiers {
+		for mask := range 1 << len(grants) {
+			var gs []wire.Grant
+			for i, g := range grants {
+				if mask&(1<<i) != 0 {
+					gs = append(gs, g)
+				}
+			}
+			for _, loc := range locs {
+				for _, l := range ls {
+					want := labels.Holds(tier, gs, loc, l)
+					if got := HoldsTier(tier, gs, loc, l); got != want {
+						t.Errorf("HoldsTier(%q, %v, %q, %q) = %v, want %v", tier, gs, loc, l, got, want)
+					}
+					if tier != wire.TierPrivate {
+						continue
+					}
+					if got := Holds(gs, loc, l); got != want {
+						t.Errorf("Holds(%v, %q, %q) = %v, want %v", gs, loc, l, got, want)
+					}
+				}
+			}
+		}
+	}
+	if HoldsTier(wire.TierThirdParty, grants, wire.LocalityLocalVerified, sdk.Private) {
+		t.Error("HoldsTier: third-party holds private")
+	}
+	if !Holds(grants, wire.LocalityLocalVerified, sdk.Private) {
+		t.Error("Holds: private tier with prompt.private and local-verified does not hold private")
+	}
+}
